@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { FamilyMember, Gender, MemorialReminder, ActiveTab } from '../types';
 import { INITIAL_MEMBERS } from '../services/mockDatabase';
+import { ImageUploader } from './ImageUploader';
 import { 
   Users, Plus, Calendar, MapPin, Search, Heart, 
   Sparkles, Award, Bell, Shield, ChevronDown, ChevronRight, 
@@ -23,7 +24,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
 
-  // Form states
+  // Form states (ĐÃ XÓA HOÀN TOÀN TRƯỜNG NHẬP URL - THAY BẰNG UPLOAD TRỰC TIẾP)
   const [formFullName, setFormFullName] = useState('');
   const [formGender, setFormGender] = useState<Gender>(Gender.MALE);
   const [formGeneration, setFormGeneration] = useState(1);
@@ -74,7 +75,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
 
   // Thuật toán tính ngày giỗ âm lịch sắp tới
   const upcomingMemorials: MemorialReminder[] = useMemo(() => {
-    // Giả lập ngày âm lịch hiện tại là khoảng giữa tháng Hai (18/02 AL)
     const currentLunarMonth = 2;
     const currentLunarDay = 18;
 
@@ -85,9 +85,8 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
         const mDay = parseInt(parts[0], 10) || 1;
         const mMonth = parseInt(parts[1], 10) || 1;
 
-        // Tính khoảng cách ngày xấp xỉ theo chu kỳ năm 354 ngày âm
         let diffDays = (mMonth - currentLunarMonth) * 30 + (mDay - currentLunarDay);
-        if (diffDays < 0) diffDays += 354; // Sang năm tới
+        if (diffDays < 0) diffDays += 354;
 
         return {
           member: m,
@@ -115,7 +114,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
     setFormBurialPlace('');
     setFormBirthPlace('Hà Nội');
     setFormBiography('');
-    setFormAvatarUrl('https://picsum.photos/200/200');
+    setFormAvatarUrl(''); // Rỗng để người dùng tải lên ảnh thực tế
     setFormParentId(parentId || '');
     setFormSpouseId('');
     setIsModalOpen(true);
@@ -136,7 +135,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
     setFormBurialPlace(member.burialPlace || '');
     setFormBirthPlace(member.birthPlace || '');
     setFormBiography(member.biography || '');
-    setFormAvatarUrl(member.avatarUrl || 'https://picsum.photos/200/200');
+    setFormAvatarUrl(member.avatarUrl || '');
     setFormParentId(member.parentId || '');
     setFormSpouseId(member.spouseId || '');
     setIsModalOpen(true);
@@ -151,7 +150,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
     }
 
     if (editingMember) {
-      // Cập nhật
       const updated = members.map(m => {
         if (m.id === editingMember.id) {
           return {
@@ -178,7 +176,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
       setMembers(updated);
       setSelectedMember(updated.find(m => m.id === editingMember.id) || updated[0]);
     } else {
-      // Thêm mới
       const newId = 'mem-' + (Date.now() % 100000);
       const newMember: FamilyMember = {
         id: newId,
@@ -200,7 +197,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
         linkedPrayerId: 'vk-3'
       };
 
-      // Tự động kết nối hai chiều nếu có chọn phối ngẫu (vợ / chồng)
       let updatedMembers = [...members, newMember];
       if (formSpouseId) {
         updatedMembers = updatedMembers.map(m => {
@@ -218,19 +214,16 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
     setIsModalOpen(false);
   };
 
-  // Tìm phối ngẫu của thành viên đang xem
   const currentSpouse = useMemo(() => {
     if (!selectedMember || !selectedMember.spouseId) return null;
     return members.find(m => m.id === selectedMember.spouseId);
   }, [selectedMember, members]);
 
-  // Tìm cha mẹ của thành viên
   const currentParent = useMemo(() => {
     if (!selectedMember || !selectedMember.parentId) return null;
     return members.find(m => m.id === selectedMember.parentId);
   }, [selectedMember, members]);
 
-  // Tìm các con của thành viên
   const currentChildren = useMemo(() => {
     if (!selectedMember) return [];
     return members.filter(m => m.parentId === selectedMember.id);
@@ -252,12 +245,12 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
             CÂY GIA PHẢ SỐ & NHẮC NGÀY GIỖ TỔ TIÊN
           </h1>
           <p className="text-stone-300 font-serif text-sm sm:text-base leading-relaxed">
-            Sơ đồ cây phả hệ đa thế hệ tương tác trực quan. Gắn kết huyết thống từ Cụ Thủy Tổ đến hậu duệ kế thừa, kết nối bạn đời, cập nhật dung nhan chân dung và nhắc nhở ngày kỵ nhật phụng sự tổ tiên.
+            Sơ đồ cây phả hệ đa thế hệ tương tác trực quan. Gắn kết huyết thống từ Cụ Thủy Tổ đến hậu duệ kế thừa, tải ảnh chân dung trực tiếp từ điện thoại hoặc máy tính và nhắc nhở ngày kỵ nhật phụng sự tổ tiên.
           </p>
         </div>
       </div>
 
-      {/* Thanh Nhắc Nhở Ngày Giỗ Sắp Tới (Memorial Banner) */}
+      {/* Thanh Nhắc Nhở Ngày Giỗ Sắp Tới */}
       <div className="bg-gradient-to-r from-amber-950 via-[#441114] to-[#30241D] border-2 border-[#C6A56B] rounded-2xl p-5 mb-8 shadow-xl text-[#F8F4EC]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#C6A56B]/30 pb-3 mb-4">
           <div className="flex items-center space-x-2.5">
@@ -286,11 +279,19 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
               className="bg-black/30 hover:bg-black/50 border border-[#C6A56B]/40 rounded-xl p-3.5 cursor-pointer transition flex items-center justify-between"
             >
               <div className="flex items-center space-x-3">
-                <img
-                  src={item.member.avatarUrl || 'https://picsum.photos/100/100'}
-                  alt={item.member.fullName}
-                  className="w-11 h-11 rounded-full object-cover border-2 border-[#C6A56B]"
-                />
+                <div className="w-11 h-11 rounded-full overflow-hidden border-2 border-[#C6A56B] flex-shrink-0 bg-[#7B2428]">
+                  {item.member.avatarUrl ? (
+                    <img
+                      src={item.member.avatarUrl}
+                      alt={item.member.fullName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[#E8D4AE] font-bold text-xs">
+                      {item.member.fullName.charAt(0)}
+                    </div>
+                  )}
+                </div>
                 <div>
                   <div className="font-bold text-sm text-[#F8F4EC] leading-tight flex items-center space-x-1.5">
                     <span>{item.member.fullName}</span>
@@ -318,7 +319,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
         </div>
       </div>
 
-      {/* Thanh Điều Khiển Cây Phả Hệ (Toolbar) */}
+      {/* Thanh Điều Khiển Cây Phả Hệ */}
       <div className="bg-[#FFFDF9] border border-[#C6A56B]/60 rounded-xl p-4 shadow-sm mb-6 flex flex-wrap justify-between items-center gap-4">
         {/* Tìm kiếm & Lọc Chi */}
         <div className="flex flex-wrap items-center gap-3 flex-1">
@@ -387,7 +388,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
         </div>
       </div>
 
-      {/* Khu vực chính: Sơ Đồ Cây Tương Tác (Left 8 cols) & Bảng Hồ Sơ Chi Tiết (Right 4 cols) */}
+      {/* Khu vực chính: Sơ Đồ Cây Tương Tác & Bảng Hồ Sơ Chi Tiết */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Canvas Sơ Đồ Cây Phân Tầng Thế Hệ (Col 8) */}
         <div className="lg:col-span-8 bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 shadow-xl min-h-[600px] overflow-x-auto relative">
@@ -431,14 +432,22 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
                             }`}
                           >
                             {/* Avatar */}
-                            <div className="relative">
-                              <img
-                                src={member.avatarUrl || 'https://picsum.photos/100/100'}
-                                alt={member.fullName}
-                                className={`w-12 h-12 rounded-full object-cover border-2 ${
-                                  isSelected ? 'border-[#C6A56B]' : 'border-stone-300'
-                                }`}
-                              />
+                            <div className="relative w-12 h-12 flex-shrink-0">
+                              <div className={`w-full h-full rounded-full overflow-hidden border-2 flex items-center justify-center ${
+                                isSelected ? 'border-[#C6A56B] bg-[#5C171B]' : 'border-stone-300 bg-stone-100'
+                              }`}>
+                                {member.avatarUrl ? (
+                                  <img
+                                    src={member.avatarUrl}
+                                    alt={member.fullName}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <span className={`font-title font-bold text-sm ${isSelected ? 'text-[#E8D4AE]' : 'text-[#7B2428]'}`}>
+                                    {member.fullName.charAt(0)}
+                                  </span>
+                                )}
+                              </div>
                               {member.isDeceased && (
                                 <span className="absolute -bottom-1 -right-1 bg-stone-700 text-white text-[9px] px-1 rounded-full font-serif border border-white">
                                   Tạ thế
@@ -496,11 +505,19 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
                               }`}
                             >
                               <Heart className="w-3 h-3 text-rose-500 fill-current mb-0.5" />
-                              <img
-                                src={spouse.avatarUrl || 'https://picsum.photos/100/100'}
-                                alt={spouse.fullName}
-                                className="w-7 h-7 rounded-full object-cover border border-rose-400"
-                              />
+                              <div className="w-7 h-7 rounded-full overflow-hidden border border-rose-400 bg-white flex items-center justify-center">
+                                {spouse.avatarUrl ? (
+                                  <img
+                                    src={spouse.avatarUrl}
+                                    alt={spouse.fullName}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="text-[10px] font-bold text-rose-700">
+                                    {spouse.fullName.charAt(0)}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           )}
                         </div>
@@ -519,11 +536,19 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
             {/* Header Member Profile */}
             <div className="flex items-start justify-between border-b border-[#C6A56B]/30 pb-4 mb-4">
               <div className="flex items-center space-x-3">
-                <img
-                  src={selectedMember.avatarUrl || 'https://picsum.photos/120/120'}
-                  alt={selectedMember.fullName}
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-[#C6A56B] shadow-md"
-                />
+                <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[#C6A56B] shadow-md flex-shrink-0 bg-stone-100 flex items-center justify-center">
+                  {selectedMember.avatarUrl ? (
+                    <img
+                      src={selectedMember.avatarUrl}
+                      alt={selectedMember.fullName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="text-xl font-bold font-title text-[#7B2428]">
+                      {selectedMember.fullName.charAt(0)}
+                    </div>
+                  )}
+                </div>
                 <div>
                   <span className="text-[10px] bg-[#7B2428] text-[#F8F4EC] px-2 py-0.5 rounded font-bold font-title">
                     Thế hệ thứ {selectedMember.generation}
@@ -576,7 +601,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
                     </div>
                   )}
 
-                  {/* Nút dẫn trực tiếp tới bài văn khấn tương ứng */}
                   {onSelectTab && (
                     <button
                       onClick={() => onSelectTab(ActiveTab.VANKHAN)}
@@ -601,7 +625,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
               <div className="pt-2 border-t border-stone-200 space-y-2">
                 <span className="text-stone-500 font-bold block text-[11px]">Quan Hệ Huyết Thống Gần Nhất:</span>
 
-                {/* Phối ngẫu */}
                 {currentSpouse && (
                   <div 
                     onClick={() => setSelectedMember(currentSpouse)}
@@ -615,7 +638,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
                   </div>
                 )}
 
-                {/* Cha / Mẹ */}
                 {currentParent && (
                   <div 
                     onClick={() => setSelectedMember(currentParent)}
@@ -629,7 +651,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
                   </div>
                 )}
 
-                {/* Các con */}
                 {currentChildren.length > 0 && (
                   <div className="space-y-1">
                     <span className="text-[10px] text-stone-400 font-bold uppercase">Hậu duệ (Các con):</span>
@@ -663,7 +684,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
         </div>
       </div>
 
-      {/* Modal Thêm & Chỉnh Sửa Thành Viên Gia Phả */}
+      {/* Modal Thêm & Chỉnh Sửa Thành Viên Gia Phả (ĐÃ BỎ Ô URL VÀ THAY BẰNG UPLOADER) */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl max-w-xl w-full p-6 shadow-2xl relative my-8">
@@ -680,6 +701,15 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
             </h3>
 
             <form onSubmit={handleSaveMember} className="space-y-4 text-xs font-serif">
+              {/* MỤC UPLOAD ẢNH CHÂN DUNG TRỰC TIẾP (HOÀN TOÀN KHÔNG DÙNG URL) */}
+              <ImageUploader
+                currentImageUrl={formAvatarUrl}
+                gender={formGender}
+                title="Ảnh Chân Dung Thành Viên Gia Phả"
+                onImageChange={(newUrl) => setFormAvatarUrl(newUrl)}
+                onImageRemove={() => setFormAvatarUrl('')}
+              />
+
               <div>
                 <label className="block font-bold text-stone-700 mb-1">Họ và tên thành viên *</label>
                 <input
@@ -712,7 +742,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
                     min="1"
                     max="20"
                     value={formGeneration}
-                    onChange={(e) => setFormGeneration(parseInt(e.target.value) || 1)}
+                    onChange={(e) => setFormGeneration(parseInt(e.target.value, 10) || 1)}
                     className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 text-center font-bold"
                   />
                 </div>
@@ -844,17 +874,6 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
               </div>
 
               <div>
-                <label className="block font-medium text-stone-700 mb-1">Liên kết ảnh chân dung (URL)</label>
-                <input
-                  type="text"
-                  value={formAvatarUrl}
-                  onChange={(e) => setFormAvatarUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full border border-stone-300 rounded-lg px-3 py-1.5 bg-stone-50 font-mono text-[11px]"
-                />
-              </div>
-
-              <div>
                 <label className="block font-medium text-stone-700 mb-1">Tiểu sử, công đức và gia phong</label>
                 <textarea
                   value={formBiography}
@@ -869,7 +888,7 @@ export const GiaPhaModule: React.FC<GiaPhaModuleProps> = ({ onSelectTab }) => {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-stone-300 font-bold text-stone-600 hover:bg-stone-100"
+                  className="px-4 py-2 border border-stone-300 rounded-lg font-bold text-stone-600 hover:bg-stone-100"
                 >
                   Hủy Bỏ
                 </button>
