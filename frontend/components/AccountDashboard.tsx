@@ -8,7 +8,7 @@ import {
   User, Crown, Compass, Eye, Volume2, HelpCircle, 
   Calendar, ShieldCheck, ArrowUpRight, Plus, Trash2, 
   Edit3, Check, Star, CheckCircle2, Bookmark, Smartphone, 
-  LogOut, Clock, Layers, Printer, BookOpen, AlertCircle 
+  LogOut, Clock, Layers, Printer, BookOpen, AlertCircle, Download, ShieldAlert 
 } from 'lucide-react';
 
 interface AccountDashboardProps {
@@ -126,6 +126,24 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({ currentUser,
     setTimeout(() => setSaveSuccess(false), 2500);
   };
 
+  const handleExportData = () => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(userService.exportUserDataJson());
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `TamViet_HoSo_${currentUser.id}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
+
+  const handleDeleteAllUserData = () => {
+    if (confirm('CẢNH BÁO: Hành động này sẽ xóa vĩnh viễn tài khoản, toàn bộ hồ sơ sinh gia đình, lá số đã lưu và các dự án phong thủy. Bạn có chắc chắn?')) {
+      userService.deleteAccountAndData();
+      alert('Đã xóa vĩnh viễn toàn bộ dữ liệu người dùng khỏi hệ thống.');
+      onSelectTab(ActiveTab.HOME);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-sans">
       {/* User Header Profile */}
@@ -213,7 +231,7 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({ currentUser,
             activeSection === 'SECURITY' ? 'bg-[#7B2428] text-white shadow' : 'bg-white text-stone-600 hover:bg-stone-100'
           }`}
         >
-          Cài Đặt & Thiết Bị
+          Cài Đặt & Quyền Riêng Tư
         </button>
       </div>
 
@@ -560,7 +578,7 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({ currentUser,
         </div>
       )}
 
-      {/* 6. SECTION: SECURITY & PREFERENCES */}
+      {/* 6. SECTION: SECURITY, PRIVACY & DATA EXPORT */}
       {activeSection === 'SECURITY' && (
         <div className="space-y-6 max-w-2xl text-xs font-serif">
           {saveSuccess && (
@@ -654,6 +672,38 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({ currentUser,
                 Lưu Thay Đổi
               </button>
             </form>
+          </div>
+
+          {/* Xuất dữ liệu & Xóa tài khoản vĩnh viễn */}
+          <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-4">
+            <h4 className="font-bold font-title text-[#7B2428] text-base border-b border-stone-200 pb-2 flex items-center justify-between">
+              <span>Bảo Vệ Quyền Riêng Tư & Dữ Liệu</span>
+              <ShieldAlert className="w-4 h-4 text-stone-400" />
+            </h4>
+
+            <p className="text-stone-500 text-xs">
+              Tâm Việt tôn trọng tuyệt đối quyền kiểm soát dữ liệu cá nhân của bạn. Dữ liệu ngày giờ sinh và không gian nhà ở không bao giờ được chia sẻ hay lập chỉ mục trên công cụ tìm kiếm.
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleExportData}
+                className="bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 px-4 py-2 rounded-xl font-bold flex items-center space-x-1.5 transition"
+              >
+                <Download className="w-4 h-4 text-[#7B2428]" />
+                <span>Xuất Bản Sao Dữ Liệu (JSON)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteAllUserData}
+                className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 px-4 py-2 rounded-xl font-bold flex items-center space-x-1.5 transition"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Xóa Tài Khoản & Mọi Dữ Liệu</span>
+              </button>
+            </div>
           </div>
 
           {/* Quản lý các phiên đăng nhập */}
