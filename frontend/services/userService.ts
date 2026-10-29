@@ -1,32 +1,74 @@
-import { UserProfile, BirthProfile, SavedReport, FengShuiProject, AudioBookmark, LoginSession, PlanId, Gender, CalendarType } from '../types';
+import { 
+  UserProfile, BirthProfile, SavedReport, FengShuiProject, 
+  AudioBookmark, LoginSession, PlanId, Gender, CalendarType, PaymentTransaction 
+} from '../types';
 import { INITIAL_USER } from './mockDatabase';
 
-const STORAGE_KEY = 'tamviet_user_profile_v1';
+const STORAGE_USERS_DB_KEY = 'tamviet_users_database_v1';
+const STORAGE_CURRENT_USER_ID_KEY = 'tamviet_current_user_id';
+
+interface StoredAccount {
+  id: string;
+  email: string;
+  passwordHash: string;
+  profile: UserProfile;
+}
 
 class UserService {
   private user: UserProfile;
   private listeners: ((user: UserProfile) => void)[] = [];
 
   constructor() {
-    this.user = this.loadFromStorage();
+    this.user = this.initDatabaseAndLoad();
   }
 
-  private loadFromStorage(): UserProfile {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch (e) {
-          console.error('Lỗi phân giải hồ sơ người dùng:', e);
-        }
+  private initDatabaseAndLoad(): UserProfile {
+    if (typeof window === 'undefined') {
+      return this.createDefaultProfile('USER_8888', 'Nguyễn Văn An', 'nguyenvanan.tamviet@gmail.com');
+    }
+
+    let db: Record<string, StoredAccount> = {};
+    const rawDb = localStorage.getItem(STORAGE_USERS_DB_KEY);
+    if (rawDb) {
+      try {
+        db = JSON.parse(rawDb);
+      } catch (e) {
+        console.error('Lỗi đọc cơ sở dữ liệu người dùng:', e);
       }
     }
 
-    // Default enhanced user with initial multi-profiles
+    let currentUserId = localStorage.getItem(STORAGE_CURRENT_USER_ID_KEY);
+
+    // Khởi tạo tài khoản mặc định nếu chưa tồn tại
+    if (!db['USER_8888']) {
+      const defaultProfile = this.createDefaultProfile('USER_8888', 'Nguyễn Văn An', 'nguyenvanan.tamviet@gmail.com');
+      db['USER_8888'] = {
+        id: 'USER_8888',
+        email: 'nguyenvanan.tamviet@gmail.com',
+        passwordHash: 'b64_mock_hash_tamviet2025',
+        profile: defaultProfile
+      };
+      localStorage.setItem(STORAGE_USERS_DB_KEY, JSON.stringify(db));
+    }
+
+    if (!currentUserId || !db[currentUserId]) {
+      currentUserId = 'USER_8888';
+      localStorage.setItem(STORAGE_CURRENT_USER_ID_KEY, currentUserId);
+    }
+
+    return db[currentUserId].profile;
+  }
+
+  private createDefaultProfile(id: string, name: string, email: string): UserProfile {
     return {
-      ...INITIAL_USER,
+      id,
+      name,
+      email,
       avatarUrl: 'https://picsum.photos/id/1005/120/120',
+      role: 'user',
+      planId: PlanId.VIP_PRO,
+      billingCycle: 'yearly',
+      planExpiresAt: '2026-03-31',
       isLoggedIn: true,
       birthProfiles: [
         {
@@ -166,13 +208,37 @@ class UserService {
           transactionDate: '2025-02-15',
           invoiceCode: 'TV-INV-2025-8821'
         }
-      ]
+      ],
+      usage: {
+        astrologyReports: 3,
+        maxAstrologyReports: 8,
+        fengShuiAnalyses: 1,
+        maxFengShuiAnalyses: 4,
+        detailedQuestions: 12,
+        maxDetailedQuestions: 40,
+        audioMinutes: 18,
+        maxAudioMinutes: 60
+      }
     };
   }
 
-  private saveToStorage() {
+  private saveToDatabase() {
     if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.user));
+      const rawDb = localStorage.getItem(STORAGE_USERS_DB_KEY);
+      const db: Record<string, StoredAccount> = rawDb ? JSON.parse(rawDb) : {};
+      if (db[this.user.id]) {
+        db[this.user.id].profile = { ...this.user };
+        db[this.user.id].email = this.user.email;
+      } else {
+        db[this.user.id] = {
+          id: this.user.id,
+          email: this.user.email,
+          passwordHash: 'b64_mock_hash_' + Date.now(),
+          profile: { ...this.user }
+        };
+      }
+      localStorage.setItem(STORAGE_USERS_DB_KEY, JSON.stringify(db));
+      localStorage.setItem(STORAGE_CURRENT_USER_ID_KEY, this.user.id);
     }
     this.notify();
   }
@@ -193,29 +259,49 @@ class UserService {
     return { ...this.user };
   }
 
-  // ==================== AUTHENTICATION ====================
-  public loginWithEmail(email: string, name?: string) {
-    this.user.email = email;
-    if (name) this.user.name = name;
-    this.user.isLoggedIn = true;
-    this.saveToStorage();
+  // ==================== AUTHENTICATION & MULTI-USER ====================
+  public loginWithEmail(email: string, name?: string): { success: boolean; message?: string } {
+    if (typeof window === 'undefined') return { success: true };
+
+    const rawDb = localStorage.getItem(STORAGE_USERS_DB_KEY);
+    const db: Record<string, StoredAccount> = rawDb ? JSON.parse(rawDb) : {};
+
+    // Tìm tài khoản theo email
+    const existingEntry = Object.values(db).find(acc => acc.email.toLowerCase() === email.toLowerCase());
+
+    if (existingEntry) {
+      this.user = { ...existingEntry.profile, isLoggedIn: true };
+    } else {
+      // Tạo mới tài khoản và hồ sơ cô lập
+      const newUserId = 'USER_' + Date.now().toString().slice(-6);
+      this.user = this.createDefaultProfile(newUserId, name || email.split('@')[0], email);
+      this.user.isLoggedIn = true;
+      db[newUserId] = {
+        id: newUserId,
+        email,
+        passwordHash: 'b64_hash_' + Date.now(),
+        profile: this.user
+      };
+      localStorage.setItem(STORAGE_USERS_DB_KEY, JSON.stringify(db));
+    }
+
+    localStorage.setItem(STORAGE_CURRENT_USER_ID_KEY, this.user.id);
+    this.notify();
+    return { success: true };
   }
 
-  public loginWithGoogle() {
-    this.user.name = 'Nguyễn Văn An (Google)';
-    this.user.email = 'nguyenvanan.google@gmail.com';
-    this.user.isLoggedIn = true;
-    this.saveToStorage();
+  public loginWithGoogle(): { success: boolean } {
+    return this.loginWithEmail('nguyenvanan.google@gmail.com', 'Nguyễn Văn An (Google)');
   }
 
   public logout() {
     this.user.isLoggedIn = false;
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   public logoutAllDevices() {
     this.user.sessions = this.user.sessions.filter(s => s.isCurrent);
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   // ==================== HỒ SƠ SINH GIA ĐÌNH ====================
@@ -232,7 +318,7 @@ class UserService {
     }
 
     this.user.birthProfiles.push(newProfile);
-    this.saveToStorage();
+    this.saveToDatabase();
     return newProfile;
   }
 
@@ -248,7 +334,7 @@ class UserService {
       return bp;
     });
 
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   public deleteBirthProfile(id: string) {
@@ -256,14 +342,14 @@ class UserService {
     if (this.user.birthProfiles.length > 0 && !this.user.birthProfiles.some(bp => bp.isDefault)) {
       this.user.birthProfiles[0].isDefault = true;
     }
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   public setDefaultBirthProfile(id: string) {
     this.user.birthProfiles.forEach(bp => {
       bp.isDefault = (bp.id === id);
     });
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   public getDefaultBirthProfile(): BirthProfile | undefined {
@@ -278,13 +364,13 @@ class UserService {
       createdAt: new Date().toISOString().split('T')[0]
     };
     this.user.savedReports.unshift(newReport);
-    this.saveToStorage();
+    this.saveToDatabase();
     return newReport;
   }
 
   public deleteSavedReport(id: string) {
     this.user.savedReports = this.user.savedReports.filter(r => r.id !== id);
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   // ==================== DỰ ÁN PHONG THỦY ====================
@@ -295,25 +381,45 @@ class UserService {
       createdAt: new Date().toISOString().split('T')[0]
     };
     this.user.fengShuiProjects.unshift(newProj);
-    this.saveToStorage();
+    this.saveToDatabase();
     return newProj;
   }
 
   public deleteFengShuiProject(id: string) {
     this.user.fengShuiProjects = this.user.fengShuiProjects.filter(p => p.id !== id);
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   // ==================== CÀI ĐẶT & SỞ THÍCH ====================
   public updatePreferences(prefs: Partial<UserProfile['preferences']>) {
     this.user.preferences = { ...this.user.preferences, ...prefs };
-    this.saveToStorage();
+    this.saveToDatabase();
   }
 
   public updateUserInfo(name: string, email: string) {
     this.user.name = name;
     this.user.email = email;
-    this.saveToStorage();
+    this.saveToDatabase();
+  }
+
+  // ==================== QUYỀN RIÊNG TƯ & XUẤT/XÓA DỮ LIỆU ====================
+  public exportUserDataJson(): string {
+    return JSON.stringify(this.user, null, 2);
+  }
+
+  public deleteAccountAndData(): void {
+    if (typeof window !== 'undefined') {
+      const rawDb = localStorage.getItem(STORAGE_USERS_DB_KEY);
+      if (rawDb) {
+        const db: Record<string, StoredAccount> = JSON.parse(rawDb);
+        delete db[this.user.id];
+        localStorage.setItem(STORAGE_USERS_DB_KEY, JSON.stringify(db));
+      }
+      localStorage.removeItem(STORAGE_CURRENT_USER_ID_KEY);
+    }
+    this.user = this.createDefaultProfile('GUEST_' + Date.now(), 'Khách Vãng Lai', 'guest@tamviet.vn');
+    this.user.isLoggedIn = false;
+    this.notify();
   }
 }
 
