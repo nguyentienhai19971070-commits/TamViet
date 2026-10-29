@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Gender, CalendarType, TuViChartData, PalaceData, 
-  UserProfile, TuViSchool, StarCombination, BirthProfile 
+  UserProfile, TuViSchool, StarCombination, BirthProfile, 
+  LuuNguyetItem, ComprehensiveTuViReport, DetailedPalaceReport, PlanId 
 } from '../types';
 import { generateTuViChart } from '../services/tuviEngine';
-import { generateTuViInterpretation, askAstrologyQuestion } from '../services/geminiService';
+import { generateComprehensiveTuViMonograph, askAstrologyQuestion } from '../services/geminiService';
 import { ttsService } from '../services/ttsService';
 import { userService } from '../services/userService';
 import { PrintReportModal } from './PrintReportModal';
 import { 
   Compass, Play, Pause, Volume2, Send, Printer, 
   RotateCcw, Sparkles, AlertCircle, CheckCircle2, ChevronRight, 
-  User, BookOpen, Layers, ShieldCheck, Scale, Info, X, BookmarkCheck, Bookmark 
+  User, BookOpen, Layers, ShieldCheck, Scale, Info, X, 
+  BookmarkCheck, Bookmark, Calendar as CalendarIcon, ArrowRight, ShieldAlert,
+  ChevronDown, ChevronUp, Lock, Award, Heart, Briefcase, Coins, Shield
 } from 'lucide-react';
 
 interface TuViModuleProps {
@@ -30,20 +33,27 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
   const [birthDay, setBirthDay] = useState<number>(18);
   const [birthHour, setBirthHour] = useState<string>('Thìn (07:00 - 08:59)');
   const [selectedProfileId, setSelectedProfileId] = useState<string>('');
+  const [selectedTransitYear, setSelectedTransitYear] = useState<number>(2025);
 
   // Results State
   const [chart, setChart] = useState<TuViChartData | null>(null);
   const [selectedPalace, setSelectedPalace] = useState<PalaceData | null>(null);
+  const [activeViewMode, setActiveViewMode] = useState<'NATAL' | 'BOOK_REPORT' | 'TRANSIT'>('BOOK_REPORT');
+  
+  // Book Report Reader State
+  const [selectedChapter, setSelectedChapter] = useState<string>('overview');
+  const [expandedDeepDives, setExpandedDeepDives] = useState<Record<string, boolean>>({});
   const [isInterpreting, setIsInterpreting] = useState<boolean>(false);
   const [question, setQuestion] = useState<string>('');
   const [isAsking, setIsAsking] = useState<boolean>(false);
   const [ttsPlaying, setTtsPlaying] = useState<boolean>(false);
+  const [ttsCurrentChapter, setTtsCurrentChapter] = useState<string>('');
   const [ttsRate, setTtsRate] = useState<number>(1.0);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isResearchModalOpen, setIsResearchModalOpen] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Tự động nạp hồ sơ sinh mặc định
+  // Auto-fill from default profile
   useEffect(() => {
     const defaultProfile = userService.getDefaultBirthProfile();
     if (defaultProfile && currentUser.preferences?.autoFillBirthData) {
@@ -56,10 +66,10 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
     setFullName(p.name);
     setGender(p.gender);
     setCalendarType(p.calendarType);
-    setPYear(p.birthYear);
-    setPMonth(p.birthMonth);
-    setPDay(p.birthDay);
-    setPHour(p.birthHour);
+    setBirthYear(p.birthYear);
+    setBirthMonth(p.birthMonth);
+    setBirthDay(p.birthDay);
+    setBirthHour(p.birthHour);
   };
 
   const handleProfileSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -71,8 +81,8 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
     }
   };
 
-  // Xử lý Lập Lá Số
-  const handleCalculateChart = () => {
+  // Khởi tạo lá số
+  const handleCalculateChart = (transitYear = selectedTransitYear) => {
     const newChart = generateTuViChart(
       fullName,
       gender,
@@ -81,48 +91,50 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
       birthMonth,
       birthDay,
       birthHour,
-      school
+      school,
+      transitYear
     );
     setChart(newChart);
     setSelectedPalace(newChart.palaces.find(p => p.name === 'Mệnh') || newChart.palaces[0]);
     setIsSaved(false);
   };
 
-  // Lưu lá số vào hồ sơ tài khoản
-  const handleSaveToProfile = () => {
-    if (!chart) return;
-    userService.saveReport({
-      type: 'TUVI',
-      title: `Lá Số Tử Vi – ${chart.fullName} (${chart.element})`,
-      profileName: chart.fullName,
-      profileId: selectedProfileId || undefined,
-      summary: chart.interpretation?.overview || `Lá số bản mệnh ${chart.element}, Cục ${chart.ruler}. Thân cư ${chart.bodyPalaceName}.`,
-      algorithmVersion: chart.ruleVersion,
-      data: chart
-    });
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
-  };
-
-  // Kích hoạt Luận Giải Chuyên Sâu
-  const handleGenerateInterpretation = async () => {
+  // Kích hoạt Biên Soạn Khảo Luận Tử Vi Sâu Sắc (Book Monograph)
+  const handleGenerateMonograph = async () => {
     if (!chart) return;
     if (currentUser.usage.astrologyReports >= currentUser.usage.maxAstrologyReports) {
-      alert('Quý khách đã sử dụng hết lượt luận giải chuyên sâu trong kỳ hạn. Vui lòng nâng cấp gói VIP để tiếp tục.');
+      alert('Quý khách đã sử dụng hết lượt biên soạn chuyên sâu trong kỳ hạn. Vui lòng nâng cấp gói VIP.');
       return;
     }
 
     setIsInterpreting(true);
     try {
-      const result = await generateTuViInterpretation(chart);
-      setChart(prev => prev ? { ...prev, interpretation: result } : null);
+      const monograph = await generateComprehensiveTuViMonograph(chart);
+      setChart(prev => prev ? { 
+        ...prev, 
+        detailedMonograph: monograph,
+        interpretation: {
+          overview: monograph.summaryOverview.coreNarrative,
+          personality: monograph.palacesMonograph['menh']?.sections.find(s => s.aspect === 'TINH_CACH')?.content || '',
+          career: monograph.palacesMonograph['quan_loc']?.coreHighlight.description || '',
+          wealth: monograph.palacesMonograph['tai_bach']?.coreHighlight.description || '',
+          loveMarriage: monograph.palacesMonograph['phu_the']?.coreHighlight.description || '',
+          healthFamily: monograph.palacesMonograph['phuc_duc']?.coreHighlight.description || '',
+          fortuneCycles: monograph.greatCyclesAnalysis.map(gc => `${gc.cycleRange} tuổi: ${gc.theme}`).join('. '),
+          combinationsAnalysis: chart.identifiedCombinations.map(c => `${c.name}: ${c.description}`).join('\n'),
+          feiXingPerspective: chart.school === TuViSchool.BAC_PHAI ? 'Khí Tượng Tứ Hóa Phi Tinh tuần hoàn' : 'Nam Phái Tam Hợp tinh đẩu vững bền',
+          advice: monograph.humanisticConclusion.lifePhilosophyAdvice
+        }
+      } : null);
       onUpdateUsage('astrologyReports');
+      setActiveViewMode('BOOK_REPORT');
+      setSelectedChapter('overview');
     } finally {
       setIsInterpreting(false);
     }
   };
 
-  // Hỏi đáp lá số
+  // Hỏi đáp chuyên sâu
   const handleAskQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!question.trim() || !chart) return;
@@ -151,20 +163,51 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
     }
   };
 
-  // Điều khiển âm thanh Thuyết Minh
-  const toggleTTS = (text: string) => {
-    if (ttsPlaying) {
+  // Lưu lá số vào hồ sơ người dùng
+  const handleSaveToProfile = () => {
+    if (!chart) return;
+    userService.saveReport({
+      type: 'TUVI',
+      title: `Khảo Luận Tử Vi – ${chart.fullName} (${chart.element})`,
+      profileName: chart.fullName,
+      profileId: selectedProfileId || undefined,
+      summary: chart.detailedMonograph?.summaryOverview.coreNarrative || chart.interpretation?.overview || `Lá số bản mệnh ${chart.element}, Cục ${chart.ruler}.`,
+      algorithmVersion: chart.ruleVersion,
+      data: chart
+    });
+    setIsSaved(true);
+    setTimeout(() => setIsSaved(false), 2500);
+  };
+
+  // Điều khiển âm thanh Thuyết Minh từng chương
+  const togglePlayChapter = (chapterId: string, speechText: string) => {
+    if (ttsPlaying && ttsCurrentChapter === chapterId) {
       ttsService.stop();
       setTtsPlaying(false);
+      setTtsCurrentChapter('');
     } else {
-      ttsService.speak(text, ttsRate);
+      ttsService.speak(speechText, ttsRate);
       setTtsPlaying(true);
+      setTtsCurrentChapter(chapterId);
     }
+  };
+
+  const toggleAccordion = (id: string) => {
+    setExpandedDeepDives(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  // Kiểm tra quyền VIP cho từng phần
+  const hasAccessToTier = (requiredTier: PlanId): boolean => {
+    if (requiredTier === PlanId.FREE) return true;
+    if (currentUser.planId === PlanId.VIP_ELITE) return true;
+    if (currentUser.planId === PlanId.VIP_PRO && (requiredTier === PlanId.VIP_BASIC || requiredTier === PlanId.VIP_PRO)) return true;
+    if (currentUser.planId === PlanId.VIP_BASIC && requiredTier === PlanId.VIP_BASIC) return true;
+    return false;
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-sans">
-      {/* Module Title Banner */}
+      {/* Title Header */}
       <div className="bg-[#7B2428] text-[#F8F4EC] rounded-2xl p-6 sm:p-8 mb-8 border-2 border-[#C6A56B]/60 shadow-xl relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 opacity-10">
           <Compass className="w-80 h-80" />
@@ -172,13 +215,13 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
         <div className="max-w-3xl relative z-10">
           <div className="inline-flex items-center space-x-2 bg-[#5C171B] border border-[#C6A56B]/50 px-3 py-1 rounded-full text-xs text-[#E8D4AE] mb-3">
             <Compass className="w-3.5 h-3.5 text-[#C6A56B]" />
-            <span>Khoa Học Thuật Số Cổ Truyền – Kế Thừa Tinh Hoa Cổ Học</span>
+            <span>Hệ Thống Khảo Luận Tử Vi Đẩu Số Chuyên Sâu Độc Lập</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold font-title text-[#F8F4EC] tracking-wide mb-3">
-            LẬP LÁ SỐ TỬ VI ĐẨU SỐ TOÀN THƯ
+            KHẢO LUẬN TỬ VI ĐẨU SỐ TOÀN THƯ
           </h1>
           <p className="text-[#E8D4AE] font-serif text-sm sm:text-base leading-relaxed">
-            Hệ thống an sao 12 cung độc lập theo toán học thiên văn phương Đông. Tích hợp phân phái Nam Phái (Tam Hợp Tinh Đẩu) và Bắc Phái (Tứ Hóa Phi Tinh), tự động nhận diện các Cách Cục Thượng Phẩm và luận giải vận mệnh nhân văn.
+            Phân tích vận mệnh có hệ thống như một cuốn sách cá nhân hóa. Bố cục 4 mức thông tin rõ rệt, đào sâu tương quan 12 cung, chu kỳ đại hạn và đạo học tu dưỡng cải biến số mệnh.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
@@ -203,7 +246,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
             </h2>
           </div>
 
-          {/* Chọn hồ sơ đã lưu */}
           {currentUser.birthProfiles && currentUser.birthProfiles.length > 0 && (
             <div className="mb-4 bg-amber-50/60 p-2.5 rounded-xl border border-amber-200">
               <label className="block text-stone-700 font-bold text-xs mb-1">
@@ -231,7 +273,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nhập đầy đủ họ tên..."
-                className="w-full border border-stone-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[#7B2428] focus:border-transparent outline-none bg-stone-50 font-sans"
+                className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 font-sans"
               />
             </div>
 
@@ -241,7 +283,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 <select
                   value={gender}
                   onChange={(e) => setGender(e.target.value as Gender)}
-                  className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 focus:ring-2 focus:ring-[#7B2428] outline-none font-sans"
+                  className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 font-sans"
                 >
                   <option value={Gender.MALE}>Nam (Dương cơ)</option>
                   <option value={Gender.FEMALE}>Nữ (Âm nhu)</option>
@@ -253,7 +295,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 <select
                   value={calendarType}
                   onChange={(e) => setCalendarType(e.target.value as CalendarType)}
-                  className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 focus:ring-2 focus:ring-[#7B2428] outline-none font-sans"
+                  className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 font-sans"
                 >
                   <option value={CalendarType.SOLAR}>Dương Lịch</option>
                   <option value={CalendarType.LUNAR}>Âm Lịch</option>
@@ -261,7 +303,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
               </div>
             </div>
 
-            {/* Trường phái khảo cứu */}
             <div>
               <label className="block font-medium text-stone-700 mb-1">Trường phái khảo cứu:</label>
               <div className="grid grid-cols-2 gap-2">
@@ -329,11 +370,11 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
             </div>
 
             <div>
-              <label className="block font-medium text-stone-700 mb-1">Giờ sinh (Chi/Khung giờ)</label>
+              <label className="block font-medium text-stone-700 mb-1">Giờ sinh</label>
               <select
                 value={birthHour}
                 onChange={(e) => setBirthHour(e.target.value)}
-                className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 focus:ring-2 focus:ring-[#7B2428] outline-none font-sans"
+                className="w-full border border-stone-300 rounded-lg px-3 py-2 bg-stone-50 font-sans"
               >
                 <option value="Tý (23:00 - 00:59)">Giờ Tý (23:00 - 00:59)</option>
                 <option value="Sửu (01:00 - 02:59)">Giờ Sửu (01:00 - 02:59)</option>
@@ -351,29 +392,16 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
             </div>
 
             <button
-              onClick={handleCalculateChart}
-              className="w-full bg-[#7B2428] hover:bg-[#5C171B] text-[#F8F4EC] font-bold py-3 rounded-lg shadow-md transition transform active:scale-95 flex items-center justify-center space-x-2 mt-2"
+              onClick={() => handleCalculateChart()}
+              className="w-full bg-[#7B2428] hover:bg-[#5C171B] text-[#F8F4EC] font-bold py-3 rounded-lg shadow-md transition flex items-center justify-center space-x-2 mt-2"
             >
               <Compass className="w-5 h-5 text-[#C6A56B]" />
               <span>KHỞI TẠO THIÊN ĐỊA BÀN</span>
             </button>
           </div>
-
-          <div className="mt-6 pt-4 border-t border-stone-200 text-xs text-stone-500 space-y-1">
-            <div className="flex justify-between items-center">
-              <span>Quy tắc Engine:</span>
-              <span className="font-mono font-bold text-[#7B2428]">Hi Di Trần Đoàn v2025</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>Hạn mức chuyên sâu còn lại:</span>
-              <span className="font-bold text-[#7B2428]">
-                {currentUser.usage.astrologyReports}/{currentUser.usage.maxAstrologyReports}
-              </span>
-            </div>
-          </div>
         </div>
 
-        {/* Bàn cờ 12 Cung Lá Số & Chi Tiết (Col 8) */}
+        {/* Bàn Cờ & Báo Cáo Chuyên Sâu (Col 8) */}
         <div className="lg:col-span-8 space-y-6">
           {!chart ? (
             <div className="bg-[#FFFDF9] border border-[#C6A56B]/30 rounded-xl p-12 text-center text-stone-500 shadow-sm flex flex-col items-center justify-center min-h-[400px]">
@@ -385,7 +413,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
             </div>
           ) : (
             <>
-              {/* Thẻ tóm tắt Thiên Bàn */}
+              {/* Tóm tắt Thiên Bàn */}
               <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-xl p-5 shadow-md">
                 <div className="flex flex-wrap justify-between items-center border-b border-[#C6A56B]/30 pb-3 gap-2">
                   <div>
@@ -415,7 +443,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                       <Printer className="w-3.5 h-3.5" />
                       <span>In Bản Cứng A4</span>
                     </button>
-                    <span className="text-xs text-stone-500 font-mono">Mã: {chart.id}</span>
                   </div>
                 </div>
 
@@ -447,297 +474,496 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 </div>
               </div>
 
-              {/* Nhận Diện Các Cách Cục Cổ Truyền (Star Combinations) */}
-              {chart.identifiedCombinations.length > 0 && (
-                <div className="bg-[#F8F4EC] border-2 border-[#C6A56B] rounded-xl p-4 shadow-sm">
-                  <h4 className="font-bold font-title text-[#7B2428] text-xs uppercase tracking-wider mb-2 flex items-center space-x-2">
-                    <Sparkles className="w-4 h-4 text-[#C6A56B]" />
-                    <span>Cách Cục Cổ Truyền Nhận Diện ({chart.identifiedCombinations.length} cách cục)</span>
-                  </h4>
+              {/* Chế độ xem: Báo cáo Chuyên Sâu dạng Sách vs Bàn Cờ Cố Định vs Lưu Niên */}
+              <div className="flex bg-stone-200/80 p-1 rounded-xl border border-stone-300 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setActiveViewMode('BOOK_REPORT')}
+                  className={`flex-1 py-2 rounded-lg transition flex items-center justify-center space-x-1.5 ${
+                    activeViewMode === 'BOOK_REPORT' ? 'bg-[#7B2428] text-white shadow' : 'text-stone-700 hover:text-black'
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4 text-[#C6A56B]" />
+                  <span>Khảo Luận Chuyên Sâu (Bố Cục Cuốn Sách)</span>
+                </button>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {chart.identifiedCombinations.map((comb, idx) => (
-                      <div key={idx} className="bg-white p-3 rounded-lg border border-stone-200 text-xs font-serif">
-                        <div className="flex justify-between items-center mb-1">
-                          <strong className="text-[#7B2428] font-title">{comb.name}</strong>
-                          <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-mono font-bold">
-                            {comb.classification}
-                          </span>
-                        </div>
-                        <p className="text-stone-600 line-clamp-2 text-[11px]">{comb.description}</p>
-                        <div className="text-[10px] text-stone-400 mt-1 italic">Nguồn: {comb.historicalReference}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setActiveViewMode('NATAL')}
+                  className={`flex-1 py-2 rounded-lg transition ${
+                    activeViewMode === 'NATAL' ? 'bg-[#7B2428] text-white shadow' : 'text-stone-700 hover:text-black'
+                  }`}
+                >
+                  Bàn Cờ 12 Cung Địa Bàn
+                </button>
 
-              {/* Bàn Cờ 12 Cung Lưới 4x3 truyền thống */}
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-[#7B2428]">
-                    Địa Bàn 12 Cung (Nhấn để chọn cung quan sát)
-                  </h3>
-                  <span className="text-xs text-stone-500">Cung đang xem: <strong className="text-[#7B2428]">{selectedPalace?.name}</strong> ({selectedPalace?.stem} {selectedPalace?.branch})</span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                  {chart.palaces.map((p) => {
-                    const isSelected = selectedPalace?.id === p.id;
-                    const isMenh = p.name === 'Mệnh';
-
-                    return (
-                      <div
-                        key={p.id}
-                        onClick={() => setSelectedPalace(p)}
-                        className={`p-3 rounded-xl border cursor-pointer transition relative min-h-[140px] flex flex-col justify-between ${
-                          isSelected
-                            ? 'bg-[#C6A56B]/20 border-2 border-[#7B2428] shadow-md ring-2 ring-[#7B2428]/30'
-                            : 'bg-[#FFFDF9] border-stone-200 hover:border-[#C6A56B]'
-                        }`}
-                      >
-                        {/* Header Cung */}
-                        <div className="flex justify-between items-start">
-                          <div className="flex items-center space-x-1">
-                            <span className={`text-xs font-bold font-title ${isMenh ? 'text-[#7B2428] text-sm underline' : 'text-stone-800'}`}>
-                              {p.name}
-                            </span>
-                            {p.isBodyPalace && (
-                              <span className="text-[9px] bg-amber-200 text-amber-900 px-1 rounded font-bold">Thân</span>
-                            )}
-                          </div>
-                          <span className="text-[10px] font-mono text-stone-500 font-bold">{p.stem} {p.branch}</span>
-                        </div>
-
-                        {/* Chính tinh & Miếu hãm */}
-                        <div className="my-1.5 space-y-0.5">
-                          {p.majorStars.length === 0 ? (
-                            <span className="text-[11px] text-stone-400 italic">Vô chính diệu</span>
-                          ) : (
-                            p.majorStars.map((ms, idx) => (
-                              <div key={idx} className="flex justify-between items-center text-[11px]">
-                                <span className={`font-semibold ${ms.auspicious ? 'text-[#7B2428]' : 'text-indigo-900'}`}>
-                                  {ms.name}
-                                </span>
-                                <span className={`text-[9px] px-1 rounded ${
-                                  ms.brightness === 'Miếu' ? 'bg-amber-100 text-amber-900 font-bold' :
-                                  ms.brightness === 'Vượng' ? 'bg-emerald-50 text-emerald-800 font-bold' :
-                                  ms.brightness === 'Hãm' ? 'bg-rose-50 text-rose-800' : 'bg-stone-100 text-stone-600'
-                                }`}>
-                                  {ms.brightness}
-                                </span>
-                              </div>
-                            ))
-                          )}
-                        </div>
-
-                        {/* Tứ Hóa & Tuần / Triệt */}
-                        <div className="flex flex-wrap gap-1 my-1">
-                          {p.transformations.map((t, idx) => (
-                            <span key={idx} className="text-[9px] bg-[#7B2428] text-white px-1 rounded font-bold">
-                              {t}
-                            </span>
-                          ))}
-                          {p.tuanKhong && (
-                            <span className="text-[9px] bg-stone-700 text-white px-1 rounded font-mono">Tuần</span>
-                          )}
-                          {p.trietKhong && (
-                            <span className="text-[9px] bg-red-700 text-white px-1 rounded font-mono">Triệt</span>
-                          )}
-                        </div>
-
-                        {/* Vòng Thái Tuế & Đại Hạn */}
-                        <div className="pt-1 border-t border-stone-100 flex justify-between items-center text-[10px] text-stone-500 font-serif">
-                          <span className="text-amber-800 truncate">{p.thaiTueCycleStar}</span>
-                          <span className="font-mono font-bold text-stone-700">{p.greatCycle}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveViewMode('TRANSIT')}
+                  className={`flex-1 py-2 rounded-lg transition flex items-center justify-center space-x-1.5 ${
+                    activeViewMode === 'TRANSIT' ? 'bg-[#7B2428] text-white shadow' : 'text-stone-700 hover:text-black'
+                  }`}
+                >
+                  <CalendarIcon className="w-4 h-4 text-[#C6A56B]" />
+                  <span>Lưu Niên & 12 Lưu Nguyệt</span>
+                </button>
               </div>
 
-              {/* Thông tin chi tiết cung được chọn */}
-              {selectedPalace && (
-                <div className="bg-[#FFFDF9] border border-[#C6A56B]/60 rounded-xl p-5 shadow-sm space-y-3">
-                  <h4 className="font-bold text-[#7B2428] font-title flex items-center justify-between border-b border-stone-200 pb-2">
-                    <span>Chi Tiết Cung: {selectedPalace.name} ({selectedPalace.stem} {selectedPalace.branch})</span>
-                    <span className="text-xs font-normal text-stone-500">
-                      Tam hợp: {selectedPalace.triad} | Xung chiếu: {selectedPalace.opposite}
-                    </span>
-                  </h4>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-serif">
-                    <div>
-                      <div className="font-semibold text-stone-700 mb-1">Chính Tinh Tọa Thủ:</div>
-                      <div className="space-y-1">
-                        {selectedPalace.majorStars.length === 0 ? (
-                          <div className="text-stone-400 italic">Không có chính tinh tọa thủ (Vô chính diệu). Cần mượn tinh đẩu từ cung xung chiếu {selectedPalace.opposite}.</div>
+              {/* =========================================================================
+                  GIAO DIỆN ĐỌC KHẢO LUẬN DẠNG CUỐN SÁCH CHUYÊN SÂU (BOOK-LIKE MONOGRAPH)
+                  ========================================================================= */}
+              {activeViewMode === 'BOOK_REPORT' && (
+                <div className="space-y-6">
+                  {!chart.detailedMonograph ? (
+                    <div className="bg-[#F8F4EC] border-2 border-[#C6A56B] rounded-2xl p-8 text-center space-y-4">
+                      <div className="w-16 h-16 rounded-full bg-[#7B2428]/10 text-[#7B2428] mx-auto flex items-center justify-center">
+                        <BookOpen className="w-8 h-8 text-[#7B2428]" />
+                      </div>
+                      <h3 className="text-xl font-bold font-title text-[#7B2428]">
+                        KHỞI TẠO TẬP KHẢO LUẬN TỬ VI ĐẨU SỐ TOÀN DIỆN
+                      </h3>
+                      <p className="max-w-xl mx-auto text-xs text-stone-600 font-serif leading-relaxed">
+                        Biên soạn bản phân tích hoàn chỉnh gồm 4 tầng thông tin: Tổng quan cốt lõi (Mức 1), Phân tích chính tinh & tam phương tứ chính (Mức 2), Giải thích quy tắc trường phái (Mức 3), Chú dẫn thuật ngữ cổ thư (Mức 4), Đại hạn, Tiểu hạn và lời khuyên tu đức.
+                      </p>
+                      <button
+                        onClick={handleGenerateMonograph}
+                        disabled={isInterpreting}
+                        className="bg-[#7B2428] hover:bg-[#5C171B] disabled:opacity-50 text-white font-bold px-7 py-3 rounded-xl shadow-lg transition flex items-center space-x-2 mx-auto text-xs"
+                      >
+                        {isInterpreting ? (
+                          <>
+                            <div className="w-4 h-4 border-2 border-[#C6A56B] border-t-transparent rounded-full animate-spin"></div>
+                            <span>Đang Tinh Luyện Khảo Luận Tử Vi...</span>
+                          </>
                         ) : (
-                          selectedPalace.majorStars.map((s, idx) => (
-                            <div key={idx} className="flex items-center space-x-2">
-                              <span className="w-2 h-2 rounded-full bg-[#7B2428]"></span>
-                              <strong className="text-stone-800">{s.name}</strong>
-                              <span className="text-stone-500 font-bold">({s.brightness})</span>
-                              <span className="text-[10px] bg-stone-100 px-1.5 py-0.5 rounded text-stone-600">Hành {s.element}</span>
-                            </div>
-                          ))
+                          <>
+                            <Sparkles className="w-4 h-4 text-[#C6A56B]" />
+                            <span>Biên Soạn Cuốn Sách Tử Vi Thân Chủ</span>
+                          </>
                         )}
-                      </div>
+                      </button>
                     </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                      {/* Sidebar Trái: Mục lục các phần (Table of Contents) */}
+                      <div className="md:col-span-4 space-y-2">
+                        <div className="bg-[#FFFDF9] border border-[#C6A56B] rounded-xl p-4 shadow-sm sticky top-24">
+                          <h4 className="font-bold font-title text-[#7B2428] text-xs uppercase tracking-wider border-b border-stone-200 pb-2 mb-3">
+                            Mục Lục Khảo Luận
+                          </h4>
 
-                    <div>
-                      <div className="font-semibold text-stone-700 mb-1">Các Vòng Tinh Đẩu & Tứ Hóa:</div>
-                      <div className="space-y-1 text-stone-600">
-                        <div>Vòng Thái Tuế: <strong>{selectedPalace.thaiTueCycleStar}</strong></div>
-                        <div>Vòng Lộc Tồn: <strong>{selectedPalace.locTonCycleStar}</strong></div>
-                        <div>Vòng Tràng Sinh: <strong>{selectedPalace.trangSinhCycleStar}</strong></div>
-                        {selectedPalace.transformations.length > 0 && (
-                          <div className="text-[#7B2428] font-bold">Khí Tượng Tứ Hóa: {selectedPalace.transformations.join(', ')}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Khu vực kích hoạt Luận Giải Chuyên Sâu */}
-              <div className="bg-[#F8F4EC] border-2 border-[#C6A56B] rounded-xl p-6 shadow-md">
-                <div className="flex flex-wrap justify-between items-center gap-4 mb-4">
-                  <div>
-                    <h3 className="text-lg font-bold font-title text-[#7B2428] flex items-center space-x-2">
-                      <Sparkles className="w-5 h-5 text-[#C6A56B]" />
-                      <span>Luận Giải Chuyên Sâu & Cốt Cách Bản Mệnh</span>
-                    </h3>
-                    <p className="text-xs text-stone-600 font-serif">
-                      Chiêm nghiệm tổng hòa 12 cung, phân tích cách cục cổ truyền và định hướng phương pháp tu thân tích đức.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => setIsPrintModalOpen(true)}
-                      className="bg-white hover:bg-stone-100 text-[#7B2428] border border-[#7B2428] px-4 py-2.5 rounded-lg font-bold text-xs shadow-sm transition flex items-center space-x-1.5"
-                    >
-                      <Printer className="w-4 h-4" />
-                      <span>Bản In Khổ A4</span>
-                    </button>
-
-                    <button
-                      onClick={handleGenerateInterpretation}
-                      disabled={isInterpreting}
-                      className="bg-[#7B2428] hover:bg-[#5C171B] disabled:opacity-50 text-[#F8F4EC] px-5 py-2.5 rounded-lg font-bold text-sm shadow-md transition flex items-center space-x-2"
-                    >
-                      {isInterpreting ? (
-                        <>
-                          <div className="w-4 h-4 border-2 border-[#C6A56B] border-t-transparent rounded-full animate-spin"></div>
-                          <span>Đang Chiêm Nghiệm & Luận Giải...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-4 h-4 text-[#C6A56B]" />
-                          <span>{chart.interpretation ? 'Luận Giải Lại' : 'Nhận Luận Giải Chuyên Sâu'}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {chart.interpretation && (
-                  <div className="space-y-5 mt-4 pt-4 border-t border-[#C6A56B]/30 font-serif text-sm leading-relaxed text-stone-800">
-                    {/* Thanh công cụ Audio Thuyết Minh */}
-                    <div className="bg-[#FFFDF9] border border-[#C6A56B]/60 rounded-lg p-3 flex flex-wrap justify-between items-center gap-3">
-                      <div className="flex items-center space-x-2">
-                        <Volume2 className="w-5 h-5 text-[#7B2428]" />
-                        <span className="font-semibold text-xs text-stone-700">Nghe Thuyết Minh Bài Luận Giải</span>
-                      </div>
-
-                      <div className="flex items-center space-x-3">
-                        <div className="text-xs text-stone-500 flex items-center space-x-1">
-                          <span>Tốc độ:</span>
-                          {[0.75, 1.0, 1.25].map((rate) => (
+                          <div className="space-y-1 text-xs font-serif">
                             <button
-                              key={rate}
-                              onClick={() => {
-                                setTtsRate(rate);
-                                ttsService.setRate(rate);
-                              }}
-                              className={`px-2 py-0.5 rounded text-[10px] font-mono ${
-                                ttsRate === rate ? 'bg-[#7B2428] text-white font-bold' : 'bg-stone-200 text-stone-700'
+                              onClick={() => setSelectedChapter('overview')}
+                              className={`w-full text-left px-3 py-2 rounded-lg font-bold transition flex items-center justify-between ${
+                                selectedChapter === 'overview' ? 'bg-[#7B2428] text-white shadow' : 'text-stone-700 hover:bg-stone-100'
                               }`}
                             >
-                              {rate}x
+                              <span>I. Tổng Quan Cốt Lõi</span>
+                              <Sparkles className="w-3.5 h-3.5" />
                             </button>
-                          ))}
+
+                            <div className="pt-2 pb-1 text-[10px] font-bold text-stone-400 uppercase tracking-widest pl-2">
+                              Luận Giải 12 Cung
+                            </div>
+
+                            {Object.entries(chart.detailedMonograph.palacesMonograph).map(([key, pal]) => {
+                              const isAccessible = hasAccessToTier(pal.vipTierRequired);
+                              const isCurrent = selectedChapter === key;
+                              return (
+                                <button
+                                  key={key}
+                                  onClick={() => setSelectedChapter(key)}
+                                  className={`w-full text-left px-3 py-2 rounded-lg font-medium transition flex items-center justify-between ${
+                                    isCurrent ? 'bg-[#7B2428] text-white shadow font-bold' : 'text-stone-700 hover:bg-stone-100'
+                                  }`}
+                                >
+                                  <span className="truncate">{pal.palaceName} ({pal.branchStem})</span>
+                                  {!isAccessible && (
+                                    <Lock className="w-3 h-3 text-amber-500 flex-shrink-0 ml-1" />
+                                  )}
+                                </button>
+                              );
+                            })}
+
+                            <div className="pt-2 pb-1 text-[10px] font-bold text-stone-400 uppercase tracking-widest pl-2">
+                              Vận Trình & Tu Thân
+                            </div>
+
+                            <button
+                              onClick={() => setSelectedChapter('cycles')}
+                              className={`w-full text-left px-3 py-2 rounded-lg font-bold transition flex items-center justify-between ${
+                                selectedChapter === 'cycles' ? 'bg-[#7B2428] text-white shadow' : 'text-stone-700 hover:bg-stone-100'
+                              }`}
+                            >
+                              <span>Đại Hạn & Vận Trình</span>
+                              <CalendarIcon className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              onClick={() => setSelectedChapter('humanistic')}
+                              className={`w-full text-left px-3 py-2 rounded-lg font-bold transition flex items-center justify-between ${
+                                selectedChapter === 'humanistic' ? 'bg-[#7B2428] text-white shadow' : 'text-stone-700 hover:bg-stone-100'
+                              }`}
+                            >
+                              <span>Đạo Học & Tu Đức</span>
+                              <Award className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
+                      </div>
 
-                        <button
-                          onClick={() => toggleTTS(chart.interpretation?.overview + '. ' + chart.interpretation?.career)}
-                          className="bg-[#7B2428] hover:bg-[#5C171B] text-[#F8F4EC] px-3 py-1.5 rounded-full text-xs font-semibold flex items-center space-x-1.5 shadow"
+                      {/* Nội Dung Chương Đang Đọc (Col 8) */}
+                      <div className="md:col-span-8 space-y-6">
+                        {/* CHƯƠNG 1: TỔNG QUAN CỐT LÕI */}
+                        {selectedChapter === 'overview' && (
+                          <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
+                            <div className="flex flex-wrap justify-between items-center border-b border-[#C6A56B]/40 pb-4 gap-2">
+                              <div>
+                                <span className="text-[10px] bg-[#7B2428] text-white px-2.5 py-0.5 rounded font-mono font-bold uppercase">
+                                  Chương I • Phân Cấp Mức 1 & 2
+                                </span>
+                                <h3 className="text-2xl font-bold font-title text-[#7B2428] mt-1">
+                                  TỔNG QUAN CỐT LÕI BẢN MỆNH
+                                </h3>
+                              </div>
+
+                              <button
+                                onClick={() => togglePlayChapter('overview', chart.detailedMonograph?.summaryOverview.coreNarrative || '')}
+                                className="bg-[#7B2428] hover:bg-[#5C171B] text-white px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center space-x-1.5 shadow"
+                              >
+                                {ttsPlaying && ttsCurrentChapter === 'overview' ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                                <span>{ttsPlaying && ttsCurrentChapter === 'overview' ? 'Tạm Dừng' : 'Nghe Chương Này'}</span>
+                              </button>
+                            </div>
+
+                            {/* Đoạn tóm tắt tổng quan 250 - 350 từ */}
+                            <div className="text-sm font-serif leading-relaxed text-stone-800 bg-stone-50 p-5 rounded-xl border border-stone-200">
+                              {chart.detailedMonograph.summaryOverview.coreNarrative}
+                            </div>
+
+                            {/* 4 Thẻ Mức 1 (Highlight Cards): Bản Mệnh, Sự Nghiệp, Tài Chính, Tình Cảm */}
+                            <div>
+                              <h4 className="font-bold font-title text-[#7B2428] text-sm uppercase tracking-wider mb-3">
+                                4 Chủ Đề Nổi Bật Nhất Trên Đồ Hình
+                              </h4>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                {chart.detailedMonograph.summaryOverview.highlightCards.map((card, idx) => (
+                                  <div key={idx} className="bg-white p-4 rounded-xl border-2 border-[#C6A56B]/70 shadow-sm space-y-2">
+                                    <div className="flex justify-between items-center">
+                                      <strong className="text-sm font-title text-[#7B2428]">{card.title}</strong>
+                                      {card.badge && (
+                                        <span className="text-[10px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-mono font-bold">
+                                          {card.badge}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-stone-700 font-serif leading-relaxed">
+                                      {card.description}
+                                    </p>
+                                    <div className="text-[10px] text-stone-400 font-serif pt-1 border-t border-stone-100 flex items-center space-x-1">
+                                      <span className="font-bold">Căn cứ tinh đẩu:</span>
+                                      <span>{card.evidenceStars.join(', ')}</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Điểm Cần Lưu Tâm */}
+                            {chart.detailedMonograph.summaryOverview.criticalWarnings.length > 0 && (
+                              <div className="bg-amber-50/80 border-l-4 border-[#C6A56B] p-4 rounded-r-xl space-y-1 text-xs font-serif text-amber-950">
+                                <strong className="font-bold text-[#7B2428] block mb-1">Những Điểm Cần Cân Nhắc & Thận Trọng:</strong>
+                                <ul className="list-disc list-inside space-y-1">
+                                  {chart.detailedMonograph.summaryOverview.criticalWarnings.map((w, i) => (
+                                    <li key={i}>{w}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* CHƯƠNG CHI TIẾT 12 CUNG (THEO CUNG ĐANG CHỌN) */}
+                        {selectedChapter !== 'overview' && selectedChapter !== 'cycles' && selectedChapter !== 'humanistic' && chart.detailedMonograph.palacesMonograph[selectedChapter] && (() => {
+                          const pal = chart.detailedMonograph.palacesMonograph[selectedChapter];
+                          const hasAccess = hasAccessToTier(pal.vipTierRequired);
+
+                          if (!hasAccess) {
+                            return (
+                              <div className="bg-[#FFFDF9] border-2 border-stone-300 rounded-2xl p-10 text-center space-y-4">
+                                <Lock className="w-12 h-12 text-amber-600 mx-auto" />
+                                <h3 className="text-xl font-bold font-title text-[#7B2428]">
+                                  NỘI DUNG THUỘC ĐẶC QUYỀN HỘI VIÊN {pal.vipTierRequired}
+                                </h3>
+                                <p className="text-xs text-stone-600 font-serif max-w-md mx-auto">
+                                  Phân tích chuyên sâu cung {pal.palaceName} bao gồm giải đoán đa tầng, tam phương tứ chính và căn cứ quy tắc cổ học được dành riêng cho các gói hội viên trả phí.
+                                </p>
+                                <button
+                                  onClick={() => alert('Vui lòng vào trang Bảng Giá VIP để nâng cấp gói thành viên!')}
+                                  className="bg-[#7B2428] text-white px-6 py-2.5 rounded-xl font-bold text-xs shadow hover:bg-[#5C171B]"
+                                >
+                                  Nâng Cấp Gói VIP Ngay
+                                </button>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
+                              {/* Header Cung */}
+                              <div className="flex flex-wrap justify-between items-center border-b border-[#C6A56B]/40 pb-4 gap-2">
+                                <div>
+                                  <span className="text-[10px] bg-[#7B2428] text-white px-2.5 py-0.5 rounded font-mono font-bold uppercase">
+                                    {pal.branchStem} • {pal.palaceName}
+                                  </span>
+                                  <h3 className="text-2xl font-bold font-title text-[#7B2428] mt-1">
+                                    LUẬN ĐOÁN TOÀN DIỆN {pal.palaceName.toUpperCase()}
+                                  </h3>
+                                </div>
+
+                                <button
+                                  onClick={() => togglePlayChapter(pal.palaceKey, `${pal.palaceName}. ${pal.coreHighlight.description}. ${pal.sections.map(s => s.content).join('. ')}`)}
+                                  className="bg-[#7B2428] hover:bg-[#5C171B] text-white px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center space-x-1.5 shadow"
+                                >
+                                  {ttsPlaying && ttsCurrentChapter === pal.palaceKey ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                                  <span>{ttsPlaying && ttsCurrentChapter === pal.palaceKey ? 'Tạm Dừng' : 'Nghe Cung Này'}</span>
+                                </button>
+                              </div>
+
+                              {/* MỨC 1: KẾT LUẬN CỐT LÕI (Thẻ Nổi Bật) */}
+                              <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-[#C6A56B] p-5 rounded-xl space-y-2 shadow-sm">
+                                <div className="flex items-center space-x-2 text-xs font-bold font-title text-[#7B2428] uppercase tracking-wider">
+                                  <Sparkles className="w-4 h-4 text-[#C6A56B]" />
+                                  <span>Mức 1 – Kết Luận Cốt Lõi: {pal.coreHighlight.title}</span>
+                                </div>
+                                <p className="text-sm font-serif leading-relaxed text-stone-900 font-medium">
+                                  {pal.coreHighlight.description}
+                                </p>
+                              </div>
+
+                              {/* MỨC 2: PHÂN TÍCH QUAN TRỌNG (Các mục luận giải) */}
+                              <div className="space-y-4">
+                                <h4 className="font-bold font-title text-stone-800 text-sm uppercase tracking-wider">
+                                  Mức 2 – Phân Tích Đa Chiều & Tương Quan
+                                </h4>
+
+                                {pal.sections.map((sec, idx) => (
+                                  <div key={idx} className="bg-white p-5 rounded-xl border border-stone-200 space-y-2">
+                                    <h5 className="font-bold font-title text-[#7B2428] text-sm flex items-center space-x-2">
+                                      <span className="w-2 h-2 rounded-full bg-[#7B2428]"></span>
+                                      <span>{sec.heading}</span>
+                                    </h5>
+                                    <p className="text-xs font-serif leading-relaxed text-stone-700">
+                                      {sec.content}
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* MỨC 3: GIẢI THÍCH CHUYÊN SÂU (Accordion Mở Rộng) */}
+                              <div className="border border-stone-200 rounded-xl overflow-hidden bg-stone-50">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleAccordion(pal.palaceKey)}
+                                  className="w-full p-4 flex justify-between items-center text-left hover:bg-stone-100 transition"
+                                >
+                                  <div>
+                                    <span className="text-[10px] text-stone-400 font-mono uppercase font-bold block">Mức 3 • Cơ Sở Biện Giải</span>
+                                    <span className="text-xs font-bold font-title text-stone-800">{pal.deepDive.topic}</span>
+                                  </div>
+                                  {expandedDeepDives[pal.palaceKey] ? <ChevronUp className="w-4 h-4 text-stone-500" /> : <ChevronDown className="w-4 h-4 text-stone-500" />}
+                                </button>
+
+                                {expandedDeepDives[pal.palaceKey] && (
+                                  <div className="p-4 pt-0 text-xs font-serif leading-relaxed text-stone-700 border-t border-stone-200 bg-white space-y-2">
+                                    <p>{pal.deepDive.detailedExplanation}</p>
+                                    <div className="text-[11px] text-stone-500 italic">
+                                      Quy tắc trường phái: <strong>{pal.deepDive.schoolPrinciple}</strong>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* MỨC 4: THÔNG TIN THAM KHẢO & NGUỒN */}
+                              <div className="p-3.5 bg-stone-100/70 rounded-lg border border-stone-200 text-[11px] font-serif text-stone-600 space-y-1">
+                                <div className="flex justify-between items-center">
+                                  <span>Thuật ngữ: <strong>{pal.reference.term}</strong></span>
+                                  <span>Trích dẫn: <strong>{pal.reference.source}</strong></span>
+                                </div>
+                                {pal.reference.limitationNote && (
+                                  <div className="text-stone-400 text-[10px] italic pt-1 border-t border-stone-200">
+                                    * {pal.reference.limitationNote}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Lời Khuyên Hành Xử Thực Tế */}
+                              <div className="bg-emerald-50/80 border-l-4 border-emerald-600 p-4 rounded-r-xl text-xs font-serif text-emerald-950">
+                                <strong className="font-bold text-emerald-900 block mb-1">Gợi Ý Ứng Dụng Đời Sống:</strong>
+                                <p>{pal.practicalAdvice}</p>
+                              </div>
+                            </div>
+                          );
+                        })()}
+
+                        {/* CHƯƠNG ĐẠI HẠN & TIỂU HẠN */}
+                        {selectedChapter === 'cycles' && (
+                          <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
+                            <div className="border-b border-[#C6A56B]/40 pb-4">
+                              <span className="text-[10px] bg-[#7B2428] text-white px-2.5 py-0.5 rounded font-mono font-bold uppercase">
+                                Vận Trình Luân Chuyển
+                              </span>
+                              <h3 className="text-2xl font-bold font-title text-[#7B2428] mt-1">
+                                LUẬN ĐOÁN CÁC CHU KỲ ĐẠI HẠN 10 NĂM
+                              </h3>
+                              <p className="text-xs text-stone-500 font-serif mt-1">
+                                Phân tích thiên thời địa lợi theo từng giai đoạn thăng trầm của đời người.
+                              </p>
+                            </div>
+
+                            <div className="space-y-4">
+                              {chart.detailedMonograph.greatCyclesAnalysis.map((gc, idx) => (
+                                <div key={idx} className="bg-white p-5 rounded-xl border border-stone-200 space-y-3 shadow-sm">
+                                  <div className="flex justify-between items-center border-b border-stone-100 pb-2">
+                                    <div>
+                                      <span className="font-bold text-sm text-[#7B2428] font-title">
+                                        Đại Hạn {gc.cycleRange} Tuổi ({gc.ageLabel})
+                                      </span>
+                                      <div className="text-xs text-stone-500 font-serif">Đáo nhập cung: <strong>{gc.targetPalace}</strong></div>
+                                    </div>
+                                    <span className="text-xs bg-amber-50 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-full font-bold">
+                                      {gc.theme}
+                                    </span>
+                                  </div>
+
+                                  <p className="text-xs font-serif text-stone-800 leading-relaxed">{gc.overview}</p>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-serif text-stone-700">
+                                    <div className="bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+                                      <strong className="text-stone-900 block mb-0.5">Sự nghiệp & Tài lộc:</strong>
+                                      {gc.careerFinance}
+                                    </div>
+                                    <div className="bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+                                      <strong className="text-stone-900 block mb-0.5">Gia đạo & Quan hệ:</strong>
+                                      {gc.relationshipsFamily}
+                                    </div>
+                                  </div>
+
+                                  <div className="text-xs text-rose-900 bg-rose-50 p-2.5 rounded-lg border border-rose-200 font-serif">
+                                    <strong>Điểm cần thận trọng:</strong> {gc.cautions}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* CHƯƠNG ĐẠO HỌC & TU THÂN */}
+                        {selectedChapter === 'humanistic' && (
+                          <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
+                            <div className="border-b border-[#C6A56B]/40 pb-4">
+                              <span className="text-[10px] bg-[#7B2428] text-white px-2.5 py-0.5 rounded font-mono font-bold uppercase">
+                                Đạo Học Nhân Sinh
+                              </span>
+                              <h3 className="text-2xl font-bold font-title text-[#7B2428] mt-1">
+                                {chart.detailedMonograph.humanisticConclusion.corePrinciple}
+                              </h3>
+                            </div>
+
+                            <div className="text-xs font-serif leading-relaxed text-stone-800 space-y-4">
+                              <p className="text-sm italic font-serif leading-relaxed bg-amber-50/70 p-4 rounded-xl border border-amber-200 text-amber-950">
+                                "{chart.detailedMonograph.humanisticConclusion.lifePhilosophyAdvice}"
+                              </p>
+
+                              <div>
+                                <h4 className="font-bold font-title text-[#7B2428] text-sm uppercase mb-2">
+                                  Kế Hoạch Hành Thiện Tích Đức Hàng Ngày:
+                                </h4>
+                                <div className="space-y-2">
+                                  {chart.detailedMonograph.humanisticConclusion.meritActionPlan.map((act, i) => (
+                                    <div key={i} className="flex items-start space-x-2 bg-white p-3 rounded-lg border border-stone-200">
+                                      <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                                      <span>{act}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="text-[11px] text-stone-400 italic pt-3 border-t border-stone-200">
+                                {chart.detailedMonograph.humanisticConclusion.ethicalLimitations}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* BÀN CỜ 12 CUNG NGUYÊN BẢN (Tab NATAL) */}
+              {activeViewMode === 'NATAL' && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                    {chart.palaces.map((p) => {
+                      const isSelected = selectedPalace?.id === p.id;
+                      const isMenh = p.name === 'Mệnh';
+                      return (
+                        <div
+                          key={p.id}
+                          onClick={() => setSelectedPalace(p)}
+                          className={`p-3 rounded-xl border cursor-pointer transition relative min-h-[140px] flex flex-col justify-between ${
+                            isSelected
+                              ? 'bg-[#C6A56B]/20 border-2 border-[#7B2428] shadow-md ring-2 ring-[#7B2428]/30'
+                              : 'bg-[#FFFDF9] border-stone-200 hover:border-[#C6A56B]'
+                          }`}
                         >
-                          {ttsPlaying ? (
-                            <>
-                              <Pause className="w-3.5 h-3.5" />
-                              <span>Tạm Dừng</span>
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-3.5 h-3.5 fill-current" />
-                              <span>Nghe Thuyết Minh</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
+                          <div className="flex justify-between items-start">
+                            <span className={`text-xs font-bold font-title ${isMenh ? 'text-[#7B2428] underline' : 'text-stone-800'}`}>
+                              {p.name}
+                            </span>
+                            <span className="text-[10px] font-mono text-stone-500 font-bold">{p.stem} {p.branch}</span>
+                          </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="bg-white p-4 rounded-lg border border-stone-200">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">I. Tổng Quan Căn Bản Vận Mệnh</h5>
-                        <p>{chart.interpretation.overview}</p>
-                      </div>
-                      <div className="bg-white p-4 rounded-lg border border-stone-200">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">II. Khí Chất & Tính Cách Cốt Lõi</h5>
-                        <p>{chart.interpretation.personality}</p>
-                      </div>
-                      <div className="bg-white p-4 rounded-lg border border-stone-200">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">III. Cung Quan Lộc – Sự Nghiệp & Lãnh Đạo</h5>
-                        <p>{chart.interpretation.career}</p>
-                      </div>
-                      <div className="bg-white p-4 rounded-lg border border-stone-200">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">IV. Cung Tài Bạch – Lộc Vận & Tích Lũy</h5>
-                        <p>{chart.interpretation.wealth}</p>
-                      </div>
-                      <div className="bg-white p-4 rounded-lg border border-stone-200">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">V. Cung Phu Thê – Hôn Nhân & Gia Đạo</h5>
-                        <p>{chart.interpretation.loveMarriage}</p>
-                      </div>
-                      <div className="bg-white p-4 rounded-lg border border-stone-200">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">VI. Đại Hạn & Vận Trình Luân Chuyển</h5>
-                        <p>{chart.interpretation.fortuneCycles}</p>
-                      </div>
-                    </div>
+                          <div className="my-1.5 space-y-0.5">
+                            {p.majorStars.length === 0 ? (
+                              <span className="text-[11px] text-stone-400 italic">Vô chính diệu</span>
+                            ) : (
+                              p.majorStars.map((ms, idx) => (
+                                <div key={idx} className="flex justify-between items-center text-[11px]">
+                                  <span className={`font-semibold ${ms.auspicious ? 'text-[#7B2428]' : 'text-indigo-900'}`}>{ms.name}</span>
+                                  <span className="text-[9px] bg-stone-100 px-1 rounded">{ms.brightness}</span>
+                                </div>
+                              ))
+                            )}
+                          </div>
 
-                    {chart.interpretation.combinationsAnalysis && (
-                      <div className="bg-white p-4 rounded-lg border border-amber-300">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">VII. Luận Giải Chi Tiết Các Cách Cục Đặc Biệt</h5>
-                        <p>{chart.interpretation.combinationsAnalysis}</p>
-                      </div>
-                    )}
-
-                    {chart.interpretation.feiXingPerspective && (
-                      <div className="bg-white p-4 rounded-lg border border-stone-200">
-                        <h5 className="font-bold font-title text-[#7B2428] mb-2 text-base">VIII. Góc Nhìn Khảo Cứu: {chart.school === TuViSchool.BAC_PHAI ? 'Bắc Phái Phi Tinh' : 'Nam Phái Tam Hợp'}</h5>
-                        <p>{chart.interpretation.feiXingPerspective}</p>
-                      </div>
-                    )}
-
-                    <div className="bg-amber-50/80 border-l-4 border-[#C6A56B] p-4 rounded-r-lg text-amber-950">
-                      <h5 className="font-bold font-title mb-1 text-sm text-[#7B2428]">Lời Khuyên Tu Dưỡng Cốt Lõi:</h5>
-                      <p className="italic">{chart.interpretation.advice}</p>
-                    </div>
+                          <div className="pt-1 border-t border-stone-100 flex justify-between items-center text-[10px] text-stone-500">
+                            <span className="text-amber-800 truncate">{p.thaiTueCycleStar}</span>
+                            <span className="font-mono font-bold text-stone-700">{p.greatCycle}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+
+              {/* LƯU NIÊN & 12 LƯU NGUYỆT (Tab TRANSIT) */}
+              {activeViewMode === 'TRANSIT' && chart.annualTransit && (
+                <div className="bg-[#FFFDF9] border border-[#C6A56B] rounded-2xl p-6 shadow-sm space-y-4">
+                  <div className="flex justify-between items-center border-b border-stone-200 pb-3">
+                    <h4 className="font-bold font-title text-[#7B2428] text-base">
+                      Lưu Niên Năm {selectedTransitYear} & Diễn Biến 12 Tháng Âm Lịch
+                    </h4>
+                  </div>
+                  <div className="text-xs font-serif leading-relaxed text-stone-700 bg-stone-50 p-4 rounded-xl border border-stone-200">
+                    {chart.annualTransit.yearOverview}
+                  </div>
+                </div>
+              )}
 
               {/* Phần Hỏi Đáp Lá Số */}
               <div className="bg-[#FFFDF9] border border-[#C6A56B]/50 rounded-xl p-5 shadow-sm">
@@ -767,7 +993,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                     type="text"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Ví dụ: Cung Quan Lộc của tôi có cách cục này thì nên lưu ý điều gì khi hợp tác?"
+                    placeholder="Ví dụ: Cung Mệnh của tôi có sao này thì nên lưu ý điều gì khi khởi nghiệp?"
                     className="flex-1 border border-stone-300 rounded-lg px-3 py-2 text-sm bg-stone-50 outline-none focus:ring-2 focus:ring-[#7B2428]"
                   />
                   <button
@@ -791,7 +1017,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
         </div>
       </div>
 
-      {/* Modal Bảng Đối Soát Nghiên Cứu: tuvi.cohoc.net vs Tâm Việt */}
+      {/* Modal Đối Soát */}
       {isResearchModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative my-8 text-xs font-serif leading-relaxed">
@@ -809,60 +1035,13 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
               <h3 className="text-xl font-bold font-title text-[#7B2428] mt-1">
                 BẢNG SO SÁNH CHỨC NĂNG THAM KHẢO VÀ ENGINE TỰ PHÁT TRIỂN
               </h3>
-              <p className="text-stone-500 text-[11px] mt-0.5">
-                Đối chiếu giữa nền tảng tham khảo (tuvi.cohoc.net) và giải pháp độc lập Tâm Việt.
-              </p>
             </div>
 
-            <div className="overflow-x-auto mb-4">
-              <table className="w-full text-left border border-stone-200">
-                <thead>
-                  <tr className="bg-stone-100 text-stone-800 font-bold uppercase text-[10px] border-b">
-                    <th className="p-2.5">Tiêu Chí Khảo Sát</th>
-                    <th className="p-2.5">Tham Khảo (Cohoc.net)</th>
-                    <th className="p-2.5 text-[#7B2428]">Tâm Việt (Tự Phát Triển)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-200">
-                  <tr>
-                    <td className="p-2.5 font-bold">1. Engine An Sao 12 Cung</td>
-                    <td className="p-2.5 text-stone-600">Dựa trên thư viện truyền thống cơ bản</td>
-                    <td className="p-2.5 text-emerald-800 font-semibold">Thuật toán ma trận toán học Cục, Tử Vi, Tuần/Triệt, 14 Chính Tinh miếu hãm chuẩn Hi Di Trần Đoàn</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">2. Phân Tách Trường Phái</td>
-                    <td className="p-2.5 text-stone-600">Chủ yếu thuần Nam Phái tam hợp</td>
-                    <td className="p-2.5 text-emerald-800 font-semibold">Tùy chọn Nam Phái (Tam Hợp Tinh Đẩu) và Bắc Phái (Tứ Hóa Phi Tinh luân chuyển)</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">3. Nhận Diện Cách Cục</td>
-                    <td className="p-2.5 text-stone-600">Người xem tự quan sát</td>
-                    <td className="p-2.5 text-emerald-800 font-semibold">Tự động phát hiện Tử Phủ Vũ Tướng, Sát Phá Tham, Cơ Nguyệt Đồng Lương, Cự Nhật...</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">4. Luận Giải & Hỏi Đáp</td>
-                    <td className="p-2.5 text-stone-600">Đoạn văn tĩnh đóng khung sẵn</td>
-                    <td className="p-2.5 text-emerald-800 font-semibold">Luận giải chuyên sâu cá nhân hóa 8 phương diện và đối thoại hỏi đáp tương tác</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">5. Thuyết Minh Giọng Đọc</td>
-                    <td className="p-2.5 text-stone-600">Chưa hỗ trợ</td>
-                    <td className="p-2.5 text-emerald-800 font-semibold">Tích hợp thuyết minh giọng tiếng Việt tự động với nhiều tốc độ nghe</td>
-                  </tr>
-                  <tr>
-                    <td className="p-2.5 font-bold">6. Xuất Bản In Ấn A4</td>
-                    <td className="p-2.5 text-stone-600">Ảnh chụp màn hình thô sơ</td>
-                    <td className="p-2.5 text-emerald-800 font-semibold">Chứng thư in ấn khổ A4 viền hoa văn truyền thống, triện son bảo chứng</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <p className="mb-4 text-stone-600">
+              Tâm Việt tự xây dựng bộ máy tính toán an sao và hệ thống luận giải 4 tầng độc lập từ kho tàng văn hiến công cộng, mang lại báo cáo sâu sắc, khoa học và giàu giá trị ứng dụng nhân sinh.
+            </p>
 
-            <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-amber-950 text-[11px]">
-              <strong>Cam kết bản quyền & Minh bạch:</strong> Tâm Việt tự biên soạn toàn bộ bộ thuật toán tính toán và kho ngữ liệu luận giải từ các văn bản cổ điển thuộc phạm vi công cộng (Tử Vi Đẩu Số Toàn Thư, Tử Vi Cương Mục). Tuyệt đối không sao chép nguyên trạng mã nguồn hay dữ liệu độc quyền của bất kỳ website nào.
-            </div>
-
-            <div className="mt-4 text-right">
+            <div className="text-right">
               <button
                 onClick={() => setIsResearchModalOpen(false)}
                 className="bg-[#7B2428] text-white px-5 py-2 rounded-lg font-bold text-xs"
