@@ -70,11 +70,11 @@ export interface BirthProfile {
 }
 
 export interface UserPreferences {
-  favoriteVoice: string; // 'Bắc Bộ' | 'Nam Bộ'
-  speechRate: number; // 0.75 | 1.0 | 1.25
-  notifyMemorialDays: boolean; // Nhắc ngày giỗ
-  notifySocioCultural: boolean; // Nhắc ngày rằm, mùng 1
-  autoFillBirthData: boolean; // Tự động điền dữ liệu khi vào trang
+  favoriteVoice: string;
+  speechRate: number;
+  notifyMemorialDays: boolean;
+  notifySocioCultural: boolean;
+  autoFillBirthData: boolean;
 }
 
 export interface SavedReport {
@@ -86,7 +86,7 @@ export interface SavedReport {
   summary: string;
   createdAt: string;
   algorithmVersion: string;
-  data: any; // Lưu toàn bộ đồ hình để xem lại không trừ lượt
+  data: any;
 }
 
 export interface FengShuiProject {
@@ -148,7 +148,7 @@ export interface UserProfile {
   preferences: UserPreferences;
   savedReports: SavedReport[];
   fengShuiProjects: FengShuiProject[];
-  favoritePrayers: string[]; // List of prayer IDs
+  favoritePrayers: string[];
   audioBookmarks: AudioBookmark[];
   sessions: LoginSession[];
   paymentHistory: PaymentTransaction[];
@@ -164,13 +164,13 @@ export interface UserProfile {
   };
 }
 
-// ==================== TỬ VI ĐẨU SỐ ====================
+// ==================== TỬ VI ĐẨU SỐ CHUYÊN SÂU ====================
 export interface StarItem {
   name: string;
   brightness?: 'Miếu' | 'Vượng' | 'Đắc' | 'Hãm' | 'Bình';
   element: 'Kim' | 'Mộc' | 'Thủy' | 'Hỏa' | 'Thổ';
   auspicious: boolean;
-  category: 'Chính Tinh' | 'Lục Cát Tinh' | 'Lục Sát Tinh' | 'Vòng Thái Tuế' | 'Vòng Lộc Tồn' | 'Vòng Tràng Sinh' | 'Phụ Tinh';
+  category: 'Chính Tinh' | 'Lục Cát Tinh' | 'Lục Sát Tinh' | 'Vòng Thái Tuế' | 'Vòng Lộc Tồn' | 'Vòng Tràng Sinh' | 'Phụ Tinh' | 'Sao Lưu';
   meaning?: string;
 }
 
@@ -193,6 +193,7 @@ export interface PalaceData {
   minorCycle: string;
   isBodyPalace: boolean;
   feiXingNote?: string;
+  transitStars?: StarItem[];
 }
 
 export interface StarCombination {
@@ -202,6 +203,148 @@ export interface StarCombination {
   description: string;
   auspiciousMeaning: string;
   historicalReference: string;
+}
+
+// CẤU TRÚC PHÂN CẤP 4 MỨC THÔNG TIN CHO TỪNG CUNG & TỔNG QUAN
+export interface InterpretationHighlight {
+  level: 1; // Mức 1: Thông tin cốt lõi, hiển thị nổi bật nhất
+  title: string;
+  description: string;
+  badge?: string;
+  evidenceStars: string[];
+}
+
+export interface InterpretationSection {
+  level: 2; // Mức 2: Phân tích quan trọng (Chính tinh, tam hợp, tương quan)
+  heading: string;
+  content: string;
+  aspect: 'CHINH_TINH' | 'PHU_TINH' | 'TAM_PHUONG_TU_CHINH' | 'TINH_CACH' | 'SU_NGHIEP' | 'TAI_VAN' | 'HON_NHAN' | 'GIAO_TE';
+  keyStars: string[];
+}
+
+export interface InterpretationDeepDive {
+  level: 3; // Mức 3: Giải thích chuyên sâu (Quy tắc trường phái, tại sao có kết luận)
+  topic: string;
+  detailedExplanation: string;
+  schoolPrinciple: string;
+  collapsible: boolean;
+}
+
+export interface InterpretationReference {
+  level: 4; // Mức 4: Thông tin tham khảo (Thuật ngữ, chú thích, nguồn)
+  term: string;
+  definition: string;
+  source: string;
+  limitationNote?: string;
+}
+
+export interface DetailedPalaceReport {
+  palaceKey: string; // 'menh', 'quan_loc', 'tai_bach', 'phu_the', etc.
+  palaceName: string;
+  branchStem: string;
+  starsSummary: string;
+  coreHighlight: InterpretationHighlight;
+  sections: InterpretationSection[];
+  deepDive: InterpretationDeepDive;
+  reference: InterpretationReference;
+  practicalAdvice: string;
+  vipTierRequired: PlanId; // FREE, VIP_BASIC, VIP_PRO, VIP_ELITE
+}
+
+export interface GreatCycleReport {
+  cycleRange: string; // vd: "14 - 23", "24 - 33"
+  ageLabel: string;
+  targetPalace: string;
+  theme: string;
+  overview: string;
+  careerFinance: string;
+  relationshipsFamily: string;
+  cautions: string;
+  evidenceStars: string[];
+}
+
+export interface MinorYearReport {
+  year: number;
+  lunarYear: string; // vd: "2025 Ất Tỵ"
+  focusPalace: string;
+  keyVerdict: 'Đại Cát' | 'Cát' | 'Bình Hòa' | 'Cẩn Trọng' | 'Tiểu Hung';
+  coreFocus: string;
+  detailedAnalysis: string;
+  advice: string;
+}
+
+export interface ComprehensiveTuViReport {
+  monographTitle: string;
+  reportId: string;
+  calculationVersion: string;
+  interpretationRulesVersion: string;
+  sourceDocument: string;
+  createdAt: string;
+
+  // PHẦN 1: TỔNG QUAN LÁ SỐ
+  summaryOverview: {
+    coreNarrative: string; // 250 - 400 từ
+    highlightCards: InterpretationHighlight[]; // 4 thẻ Mức 1: Bản mệnh, Sự nghiệp, Tài chính, Tình cảm
+    criticalWarnings: string[]; // Điểm cần lưu tâm
+  };
+
+  // PHẦN 2: LUẬN GIẢI 12 CUNG TOÀN DIỆN
+  palacesMonograph: Record<string, DetailedPalaceReport>;
+
+  // PHẦN 3: ĐẠI HẠN & TIỂU HẠN
+  greatCyclesAnalysis: GreatCycleReport[];
+  minorYearsAnalysis: MinorYearReport[];
+
+  // PHẦN 4: ĐẠO HỌC & TU THÂN
+  humanisticConclusion: {
+    corePrinciple: string;
+    lifePhilosophyAdvice: string;
+    meritActionPlan: string[];
+    ethicalLimitations: string;
+  };
+}
+
+// ==================== LƯU NIÊN & LƯU NGUYỆT ====================
+export interface TransitStarsGroup {
+  luuThaiTueBranch: string;
+  luuLocTonBranch: string;
+  luuKinhDuongBranch: string;
+  luuDaLaBranch: string;
+  luuTangMonBranch: string;
+  luuBachHoBranch: string;
+  luuThienKhocBranch: string;
+  luuThienHuBranch: string;
+  luuTuHoa: {
+    hoaLocStar: string;
+    hoaQuyenStar: string;
+    hoaKhoaStar: string;
+    hoaKyStar: string;
+  };
+}
+
+export interface LuuNguyetItem {
+  month: number;
+  lunarMonthName: string;
+  palaceName: string;
+  palaceBranch: string;
+  verdict: 'Đại Cát' | 'Cát' | 'Bình Hòa' | 'Cẩn Trọng' | 'Tiểu Hung';
+  summary: string;
+  keyEvents: string;
+  careerFinance: string;
+  healthFamily: string;
+  remedyAction: string;
+  activeTransitStars: string[];
+}
+
+export interface AnnualTransitData {
+  transitYear: number;
+  transitCanChi: string;
+  transitNapAm: string;
+  tieuHanPalace: string;
+  thaiTuePalace: string;
+  starsGroup: TransitStarsGroup;
+  yearOverview: string;
+  monthlyTransits: LuuNguyetItem[];
 }
 
 export interface TuViChartData {
@@ -222,6 +365,8 @@ export interface TuViChartData {
   direction: 'Thuận' | 'Nghịch';
   palaces: PalaceData[];
   identifiedCombinations: StarCombination[];
+  annualTransit?: AnnualTransitData;
+  detailedMonograph?: ComprehensiveTuViReport; // Báo cáo chuyên sâu chuẩn mực
   createdAt: string;
   interpretation?: {
     overview: string;
