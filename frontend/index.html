@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TÂM VIỆT | Khám Phá Vận Mệnh – Gìn Giữ Tinh Hoa Văn Hóa Việt</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            tamviet: {
+              red: '#7B2428',      // Đỏ trầm truyền thống
+              darkred: '#5C171B',
+              gold: '#C6A56B',     // Vàng đồng hoàng gia
+              lightgold: '#E8D4AE',
+              cream: '#F8F4EC',    // Trắng kem
+              dark: '#30241D',     // Nâu sẫm cổ kính
+              wood: '#443126',
+              paper: '#FFFDF9'
+            }
+          },
+          fontFamily: {
+            serif: ['Merriweather', 'serif'],
+            title: ['Cinzel', 'Merriweather', 'serif'],
+            sans: ['Plus Jakarta Sans', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  </head>
+<body class="bg-[#F8F4EC] text-[#30241D] antialiased selection:bg-[#C6A56B]/30 selection:text-[#7B2428]">
+  <div id="root"></div>
+  <script type="module" src="./index.tsx"></script>
+<script type="module" src="/index.js"></script></body>
+</html>
