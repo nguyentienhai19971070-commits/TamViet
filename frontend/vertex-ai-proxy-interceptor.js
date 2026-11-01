@@ -113,7 +113,7 @@
           headers: {
             'Content-Type': 'application/json',
             // Add a random header to identify these proxied requests on the Node.js backend.
-            'X-App-Proxy': 'lh3pg6jSPo4QblFZV3Hf_X-L796HeNZZ',
+            'X-App-Proxy': '593sFecvB7WXWBZrqrDV8EHL9tG3qWHQ',
           },
           body: JSON.stringify(requestDetails),
         };
