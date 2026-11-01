@@ -302,13 +302,18 @@ const FORWARDABLE_REQUEST_HEADERS = new Set([
   "x-goog-api-client",
 ]);
 
+const STUDIO_CLIENT_TAG = "vertex-agent-studio-app-export/1";
+
 function sanitizeForwardedHeaders(requestHeaders) {
   const forwardable = {};
   for (const [name, value] of Object.entries(requestHeaders || {})) {
     if (FORWARDABLE_REQUEST_HEADERS.has(name.toLowerCase())) {
-      forwardable[name] = value;
+      forwardable[name.toLowerCase()] = value;
     }
   }
+  forwardable['x-goog-api-client'] = forwardable['x-goog-api-client']
+    ? `${forwardable['x-goog-api-client']} ${STUDIO_CLIENT_TAG}`
+    : STUDIO_CLIENT_TAG;
   return forwardable;
 }
 
@@ -542,7 +547,10 @@ server.on('upgrade', async (request, socket, head) => {
 
     try {
       upstreamWs = new WebSocket(targetUrl, {
-        headers: getRequestHeaders(accessToken)
+        headers: {
+          ...getRequestHeaders(accessToken),
+          'x-goog-api-client': STUDIO_CLIENT_TAG,
+        }
       });
     } catch (e) {
       console.error('[Node Proxy] Invalid Upstream URL');
