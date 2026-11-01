@@ -99,7 +99,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
     setIsSaved(false);
   };
 
-  // Kích hoạt Biên Soạn Khảo Luận Tử Vi Sâu Sắc (Book Monograph)
+  // Kích hoạt Luận Giải Chuyên Sâu dạng Cuốn Sách
   const handleGenerateMonograph = async () => {
     if (!chart) return;
     if (currentUser.usage.astrologyReports >= currentUser.usage.maxAstrologyReports) {
@@ -474,7 +474,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 </div>
               </div>
 
-              {/* Chế độ xem: Báo cáo Chuyên Sâu dạng Sách vs Bàn Cờ Cố Định vs Lưu Niên */}
+              {/* Chế độ xem */}
               <div className="flex bg-stone-200/80 p-1 rounded-xl border border-stone-300 text-xs font-bold">
                 <button
                   type="button"
@@ -509,9 +509,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 </button>
               </div>
 
-              {/* =========================================================================
-                  GIAO DIỆN ĐỌC KHẢO LUẬN DẠNG CUỐN SÁCH CHUYÊN SÂU (BOOK-LIKE MONOGRAPH)
-                  ========================================================================= */}
+              {/* GIAO DIỆN ĐỌC KHẢO LUẬN DẠNG CUỐN SÁCH */}
               {activeViewMode === 'BOOK_REPORT' && (
                 <div className="space-y-6">
                   {!chart.detailedMonograph ? (
@@ -545,7 +543,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                      {/* Sidebar Trái: Mục lục các phần (Table of Contents) */}
+                      {/* Sidebar Trái: Mục lục các phần */}
                       <div className="md:col-span-4 space-y-2">
                         <div className="bg-[#FFFDF9] border border-[#C6A56B] rounded-xl p-4 shadow-sm sticky top-24">
                           <h4 className="font-bold font-title text-[#7B2428] text-xs uppercase tracking-wider border-b border-stone-200 pb-2 mb-3">
@@ -615,7 +613,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
 
                       {/* Nội Dung Chương Đang Đọc (Col 8) */}
                       <div className="md:col-span-8 space-y-6">
-                        {/* CHƯƠNG 1: TỔNG QUAN CỐT LÕI */}
                         {selectedChapter === 'overview' && (
                           <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
                             <div className="flex flex-wrap justify-between items-center border-b border-[#C6A56B]/40 pb-4 gap-2">
@@ -637,12 +634,10 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                               </button>
                             </div>
 
-                            {/* Đoạn tóm tắt tổng quan 250 - 350 từ */}
                             <div className="text-sm font-serif leading-relaxed text-stone-800 bg-stone-50 p-5 rounded-xl border border-stone-200">
                               {chart.detailedMonograph.summaryOverview.coreNarrative}
                             </div>
 
-                            {/* 4 Thẻ Mức 1 (Highlight Cards): Bản Mệnh, Sự Nghiệp, Tài Chính, Tình Cảm */}
                             <div>
                               <h4 className="font-bold font-title text-[#7B2428] text-sm uppercase tracking-wider mb-3">
                                 4 Chủ Đề Nổi Bật Nhất Trên Đồ Hình
@@ -671,7 +666,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                               </div>
                             </div>
 
-                            {/* Điểm Cần Lưu Tâm */}
                             {chart.detailedMonograph.summaryOverview.criticalWarnings.length > 0 && (
                               <div className="bg-amber-50/80 border-l-4 border-[#C6A56B] p-4 rounded-r-xl space-y-1 text-xs font-serif text-amber-950">
                                 <strong className="font-bold text-[#7B2428] block mb-1">Những Điểm Cần Cân Nhắc & Thận Trọng:</strong>
@@ -685,7 +679,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                           </div>
                         )}
 
-                        {/* CHƯƠNG CHI TIẾT 12 CUNG (THEO CUNG ĐANG CHỌN) */}
                         {selectedChapter !== 'overview' && selectedChapter !== 'cycles' && selectedChapter !== 'humanistic' && chart.detailedMonograph.palacesMonograph[selectedChapter] && (() => {
                           const pal = chart.detailedMonograph.palacesMonograph[selectedChapter];
                           const hasAccess = hasAccessToTier(pal.vipTierRequired);
@@ -712,7 +705,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
 
                           return (
                             <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
-                              {/* Header Cung */}
                               <div className="flex flex-wrap justify-between items-center border-b border-[#C6A56B]/40 pb-4 gap-2">
                                 <div>
                                   <span className="text-[10px] bg-[#7B2428] text-white px-2.5 py-0.5 rounded font-mono font-bold uppercase">
@@ -732,7 +724,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                                 </button>
                               </div>
 
-                              {/* MỨC 1: KẾT LUẬN CỐT LÕI (Thẻ Nổi Bật) */}
                               <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-[#C6A56B] p-5 rounded-xl space-y-2 shadow-sm">
                                 <div className="flex items-center space-x-2 text-xs font-bold font-title text-[#7B2428] uppercase tracking-wider">
                                   <Sparkles className="w-4 h-4 text-[#C6A56B]" />
@@ -743,7 +734,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                                 </p>
                               </div>
 
-                              {/* MỨC 2: PHÂN TÍCH QUAN TRỌNG (Các mục luận giải) */}
                               <div className="space-y-4">
                                 <h4 className="font-bold font-title text-stone-800 text-sm uppercase tracking-wider">
                                   Mức 2 – Phân Tích Đa Chiều & Tương Quan
@@ -762,7 +752,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                                 ))}
                               </div>
 
-                              {/* MỨC 3: GIẢI THÍCH CHUYÊN SÂU (Accordion Mở Rộng) */}
                               <div className="border border-stone-200 rounded-xl overflow-hidden bg-stone-50">
                                 <button
                                   type="button"
@@ -786,7 +775,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                                 )}
                               </div>
 
-                              {/* MỨC 4: THÔNG TIN THAM KHẢO & NGUỒN */}
                               <div className="p-3.5 bg-stone-100/70 rounded-lg border border-stone-200 text-[11px] font-serif text-stone-600 space-y-1">
                                 <div className="flex justify-between items-center">
                                   <span>Thuật ngữ: <strong>{pal.reference.term}</strong></span>
@@ -799,7 +787,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                                 )}
                               </div>
 
-                              {/* Lời Khuyên Hành Xử Thực Tế */}
                               <div className="bg-emerald-50/80 border-l-4 border-emerald-600 p-4 rounded-r-xl text-xs font-serif text-emerald-950">
                                 <strong className="font-bold text-emerald-900 block mb-1">Gợi Ý Ứng Dụng Đời Sống:</strong>
                                 <p>{pal.practicalAdvice}</p>
@@ -808,7 +795,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                           );
                         })()}
 
-                        {/* CHƯƠNG ĐẠI HẠN & TIỂU HẠN */}
                         {selectedChapter === 'cycles' && (
                           <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
                             <div className="border-b border-[#C6A56B]/40 pb-4">
@@ -860,7 +846,6 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                           </div>
                         )}
 
-                        {/* CHƯƠNG ĐẠO HỌC & TU THÂN */}
                         {selectedChapter === 'humanistic' && (
                           <div className="bg-[#FFFDF9] border-2 border-[#C6A56B] rounded-2xl p-6 sm:p-8 shadow-md space-y-6">
                             <div className="border-b border-[#C6A56B]/40 pb-4">
@@ -903,7 +888,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 </div>
               )}
 
-              {/* BÀN CỜ 12 CUNG NGUYÊN BẢN (Tab NATAL) */}
+              {/* BÀN CỜ 12 CUNG NGUYÊN BẢN */}
               {activeViewMode === 'NATAL' && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
@@ -951,7 +936,7 @@ export const TuViModule: React.FC<TuViModuleProps> = ({ currentUser, onUpdateUsa
                 </div>
               )}
 
-              {/* LƯU NIÊN & 12 LƯU NGUYỆT (Tab TRANSIT) */}
+              {/* LƯU NIÊN & 12 LƯU NGUYỆT */}
               {activeViewMode === 'TRANSIT' && chart.annualTransit && (
                 <div className="bg-[#FFFDF9] border border-[#C6A56B] rounded-2xl p-6 shadow-sm space-y-4">
                   <div className="flex justify-between items-center border-b border-stone-200 pb-3">
